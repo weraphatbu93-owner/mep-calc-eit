@@ -67,11 +67,13 @@ function fieldHtml(f, s, i) {
     }
     case 'pills': {
       const o = opts(f, s);
-      return `<div class="stack">${esc(f.label)}</div><div class="pills" role="group" style="grid-template-columns:repeat(${f.cols || 4},minmax(0,1fr))">${o.map(([k, l]) => `<button type="button" aria-pressed="${String(k) === String(v)}" data-i="${i}" data-v="${esc(k)}">${esc(l)}</button>`).join('')}</div>`;
+      const isOpt = o.some(([k]) => String(k) === String(v));
+      return `${f.label ? `<div class="stack">${esc(f.label)}</div>` : ''}<div class="pills" role="group" style="grid-template-columns:repeat(${f.cols || 4},minmax(0,1fr))">${o.map(([k, l]) => `<button type="button" aria-pressed="${String(k) === String(v)}" data-i="${i}" data-v="${esc(k)}">${esc(l)}</button>`).join('')}</div>
+        ${f.custom ? `<label class="field"><span class="lab">${esc(f.custom)}</span><input type="number" inputmode="decimal" step="any" value="${isOpt ? '' : esc(v)}" placeholder="${isOpt ? esc(v) : ''}" data-i="${i}" data-custom></label>` : ''}`;
     }
     case 'counters':
       return `${f.label ? `<div class="stack">${esc(f.label)}</div>` : ''}${f.items.map(([k, l, sub]) => `<div class="field"><span class="lab">${esc(l)}${sub ? `<span class="help">${esc(typeof sub === 'function' ? sub(s) : sub)}</span>` : ''}</span>
-        <span class="stepper"><button type="button" aria-label="ลด ${esc(l)}" data-i="${i}" data-k="${esc(k)}" data-d="-1">−</button><span class="n">${v[k] || 0}</span><button type="button" class="plus" aria-label="เพิ่ม ${esc(l)}" data-i="${i}" data-k="${esc(k)}" data-d="1">+</button></span></div>`).join('')}`;
+        <span class="stepper"><button type="button" aria-label="ลด ${esc(l)}" data-i="${i}" data-k="${esc(k)}" data-d="-1">−</button><input class="n" type="number" inputmode="numeric" min="0" value="${v[k] || 0}" aria-label="จำนวน ${esc(l)}" data-i="${i}" data-k="${esc(k)}"><button type="button" class="plus" aria-label="เพิ่ม ${esc(l)}" data-i="${i}" data-k="${esc(k)}" data-d="1">+</button></span></div>`).join('')}`;
     case 'rows':
       return `${f.label ? `<div class="stack">${esc(f.label)}</div>` : ''}${v.map((row, ri) => `<div class="row-card">
         ${f.title ? `<div class="rowtop"><input type="text" aria-label="${esc(f.title.label)}" value="${esc(row[f.title.id])}" data-i="${i}" data-r="${ri}" data-f="${esc(f.title.id)}"><button type="button" class="del" aria-label="ลบรายการ" data-i="${i}" data-del="${ri}">${ICON.x}</button></div>` : ''}
@@ -86,15 +88,20 @@ function fieldHtml(f, s, i) {
   }
 }
 
+const advOpen = new Set();
 function formHtml(def, s) {
-  let html = '', open = false;
+  let html = '', open = false, adv = '', advN = 0, card = 0;
+  const close = () => {
+    if (advN) html += `<details class="adv" data-card="${card}" ${advOpen.has(def.id + card) ? 'open' : ''}><summary>ตัวเลือกเพิ่มเติม (${advN}) ▾</summary>${adv}</details>`;
+    html += '</div>'; adv = ''; advN = 0;
+  };
   def.inputs.forEach((f, i) => {
     if (f.show && !f.show(s)) return;
-    if (f.type === 'card') { if (open) html += '</div>'; html += `<div class="card">${f.title ? `<h2>${esc(f.title)}</h2>` : ''}`; open = true; return; }
+    if (f.type === 'card') { if (open) close(); card++; html += `<div class="card">${f.title ? `<h2>${esc(f.title)}</h2>` : ''}`; open = true; return; }
     if (!open) { html += '<div class="card">'; open = true; }
-    html += fieldHtml(f, s, i);
+    if (f.adv) { adv += fieldHtml(f, s, i); advN++; } else html += fieldHtml(f, s, i);
   });
-  if (open) html += '</div>';
+  if (open) close();
   return html;
 }
 
@@ -153,11 +160,20 @@ export function renderTool(def, root, sysColor) {
       if (t.tagName === 'SELECT') rerender(); else recompute();
       return;
     }
+    if (t.dataset.k !== undefined) { s[f.id][t.dataset.k] = Math.max(0, Math.round(Number(t.value) || 0)); recompute(); return; }
+    if (t.dataset.custom !== undefined) {
+      if (t.value !== '') { s[f.id] = parseFloat(t.value); recompute(); }
+      form.querySelectorAll(`.pills button[data-i="${t.dataset.i}"]`).forEach(b => b.setAttribute('aria-pressed', String(t.value !== '' && b.dataset.v === String(s[f.id]))));
+      return;
+    }
     if (f.type === 'number' || f.type === 'text' || f.type === 'date') { s[f.id] = parse(f, t.value); recompute(); }
   });
+  form.addEventListener('toggle', e => { const d = e.target; if (d.dataset?.card) { d.open ? advOpen.add(def.id + d.dataset.card) : advOpen.delete(def.id + d.dataset.card); } }, true);
   form.addEventListener('change', e => {
     const t = e.target, f = def.inputs[t.dataset.i];
     if (!f || t.dataset.r !== undefined) return;
+    if (t.dataset.k !== undefined) return; // ค่าเข้าแล้วตอนพิมพ์ ไม่ต้องวาดใหม่ (กันปุ่ม +/− ที่กดต่อหาย)
+    if (t.dataset.custom !== undefined) { form.querySelectorAll(`.pills button[data-i="${t.dataset.i}"]`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === String(s[f.id])))); return; }
     if (f.type === 'select') { s[f.id] = t.value; f.onChange?.(s); rerender(); }
     if (f.type === 'toggle') { s[f.id] = t.checked; rerender(); }
   });

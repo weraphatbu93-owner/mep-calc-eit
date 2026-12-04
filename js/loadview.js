@@ -5,8 +5,9 @@ import { exportLoadXlsx } from './panels.js';
 import { CB_STD } from './data.js';
 
 const project = () => store.get('mep.project', 'โปรเจคทั่วไป');
-const QUICK = [['แสงสว่าง', 1200], ['เต้ารับ', 1800], ['แอร์ 12,000 BTU', 1500], ['แอร์ 18,000 BTU', 2100], ['แอร์ 24,000 BTU', 2800],
-  ['เครื่องทำน้ำอุ่น', 3500], ['ปั๊มน้ำ', 1100], ['มอเตอร์ 3 เฟส', 5500, 'ABC'], ['อื่นๆ', 1000]];
+// [ชื่อ, จำนวนจุด, VA ต่อจุด, เฟส]
+const QUICK = [['แสงสว่าง', 10, 40], ['เต้ารับ', 8, 180], ['แอร์ 12,000 BTU', 1, 1500], ['แอร์ 18,000 BTU', 1, 2100], ['แอร์ 24,000 BTU', 1, 2800],
+  ['เครื่องทำน้ำอุ่น', 1, 3500], ['ปั๊มน้ำ', 1, 1100], ['มอเตอร์ 3 เฟส', 1, 5500, 'ABC'], ['อื่นๆ', 1, 1000]];
 const blank = name => ({ panel: name, system: 3, df: 100, rows: [] });
 
 function loadAll() {
@@ -14,7 +15,7 @@ function loadAll() {
   if (!all[p] || !Object.keys(all[p]).length) {
     const old = store.get('mep.tool.load', null);
     const st = old ? { ...old, rows: old.rows.map(r => ({ ...r })) } : { panel: 'LP-1', system: 3, df: 100,
-      rows: [{ name: 'แสงสว่าง 1', va: 1200, cb: 'auto', ph: 'A' }, { name: 'เต้ารับ 1', va: 1800, cb: 'auto', ph: 'B' }, { name: 'แอร์ 18,000 BTU', va: 2100, cb: 'auto', ph: 'C' }] };
+      rows: [{ name: 'แสงสว่าง', qty: 12, va: 40, cb: 'auto', ph: 'A' }, { name: 'เต้ารับ', qty: 8, va: 180, cb: 'auto', ph: 'B' }, { name: 'แอร์ 18,000 BTU', qty: 1, va: 2100, cb: 'auto', ph: 'C' }] };
     all[p] = { [st.panel || 'LP-1']: { at: Date.now(), state: st } };
     store.set('mep.panels', all);
   }
@@ -48,15 +49,16 @@ export function loadView(app, defRefs = []) {
   const metaHtml = (r, i) => {
     const x = summarize({ ...st(), rows: [r] }).rows[0];
     return `<span>CB <select data-cb="${i}" aria-label="CB วงจร ${i + 1}"><option value="auto" ${r.cb === 'auto' ? 'selected' : ''}>อัตโนมัติ (${x.cb} A)</option>${CB_STD.slice(1, 12).map(v => `<option value="${v}" ${String(r.cb) === String(v) ? 'selected' : ''}>${v} A</option>`).join('')}</select></span>
-      <span>สาย <b style="color:var(--ink)">${x.cable ?? '–'} mm²</b></span><span>${fmt((Number(r.va) || 0) / (x.ph === 'ABC' ? Math.sqrt(3) * 400 : 230), 1)} A</span>`;
+      <span>รวม <b style="color:var(--ink)">${fmt(x.va, 0)} VA</b></span><span>สาย <b style="color:var(--ink)">${x.cable ?? '–'}</b></span><span>${fmt(x.va / (x.ph === 'ABC' ? Math.sqrt(3) * 400 : 230), 1)} A</span>`;
   };
   const rowsHtml = () => {
     const s = st(), three = Number(s.system) === 3;
     if (!s.rows.length) return '<div class="note" style="padding:10px 0">ยังไม่มีวงจร — กดปุ่มด้านบนเพื่อเพิ่ม</div>';
-    return `<div class="circ" style="padding:0 0 4px;border:0;font-size:11.5px;color:var(--muted)"><span>ชื่อวงจร</span><span style="text-align:right">VA</span><span style="text-align:center">เฟส</span><span></span></div>` +
+    return `<div class="circ" style="padding:0 0 4px;border:0;font-size:11.5px;color:var(--muted)"><span>ชื่อวงจร</span><span style="text-align:center">จำนวน</span><span style="text-align:right">VA/จุด</span><span style="text-align:center">เฟส</span><span></span></div>` +
       s.rows.map((r, i) => `<div class="circ">
         <input type="text" value="${esc(r.name)}" data-name="${i}" aria-label="ชื่อวงจร ${i + 1}">
-        <input class="va" type="number" inputmode="decimal" value="${esc(r.va)}" data-va="${i}" aria-label="VA วงจร ${i + 1}">
+        <input class="va" type="number" inputmode="numeric" value="${esc(r.qty ?? 1)}" data-qty="${i}" aria-label="จำนวนจุด วงจร ${i + 1}" style="text-align:center">
+        <input class="va" type="number" inputmode="decimal" value="${esc(r.va)}" data-va="${i}" aria-label="VA ต่อจุด วงจร ${i + 1}">
         <button class="ph" type="button" data-ph="${i}" aria-label="เปลี่ยนเฟส วงจร ${i + 1}" ${three ? '' : 'disabled style="opacity:.6"'}>${three ? (r.ph === 'ABC' ? '3φ' : r.ph === 'L' ? 'A' : r.ph) : 'L'}</button>
         <button class="x" type="button" data-delrow="${i}" aria-label="ลบวงจร ${i + 1}">✕</button>
         <div class="meta" id="meta${i}">${metaHtml(r, i)}</div></div>`).join('');
@@ -78,7 +80,9 @@ export function loadView(app, defRefs = []) {
           <div style="display:flex;gap:8px;padding:8px 0"><button class="btn" type="button" data-dup>ทำสำเนาตู้</button>${n > 1 ? '<button class="btn" type="button" data-delpanel style="border-color:var(--bad);color:var(--bad)">ลบตู้นี้</button>' : ''}</div>
         </details>
       </div>
-      <div class="card"><h2>แตะเพื่อเพิ่มวงจร</h2><div class="quick">${QUICK.map(([l, va, ph], i) => `<button type="button" data-quick="${i}">+ ${esc(l)}</button>`).join('')}</div></div>
+      <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px"><h2 style="margin:0">แตะเพื่อเพิ่มวงจร</h2>
+        <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)">ครั้งละ<input type="number" inputmode="numeric" min="1" max="50" value="${addN}" data-addn style="width:56px;height:40px;border:1px solid #D1D5DB;border-radius:10px;text-align:center;font-size:16px;font-weight:600">วงจร</label></div>
+        <div class="quick">${QUICK.map(([l], i) => `<button type="button" data-quick="${i}">+ ${esc(l)}</button>`).join('')}</div></div>
       <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">วงจร (${s.rows.length})</h2>
         ${three && s.rows.length > 1 ? '<button class="btn" type="button" data-balance style="min-height:36px;font-size:13px">จัดเฟสอัตโนมัติ</button>' : ''}</div>
         <div id="rows">${rowsHtml()}</div></div>
@@ -87,16 +91,21 @@ export function loadView(app, defRefs = []) {
     <div class="bottombar"><button class="btn" type="button" data-xlsx>Excel</button><a class="btn" href="#/print/load">PDF</a><a class="btn solid" href="#/mdb">ไดอะแกรม MDB →</a></div>`;
   };
   const refreshSummary = () => { app.querySelector('#sum').innerHTML = summaryHtml(); };
-  const addRow = (name, va, ph) => {
+  let addN = 1;
+  const addRow = (name, qty, va, ph) => {
     const s = st(), three = Number(s.system) === 3;
     const same = s.rows.filter(r => String(r.name).startsWith(name)).length;
-    s.rows.push({ name: same ? `${name} ${same + 1}` : name, va, cb: 'auto', ph: three ? (ph || lightestPhase(s.rows)) : 'L' });
+    s.rows.push({ name: same ? `${name} ${same + 1}` : name, qty, va, cb: 'auto', ph: three ? (ph || lightestPhase(s.rows)) : 'L' });
   };
 
   app.oninput = e => {
     const t = e.target, s = st();
     if (t.dataset.name !== undefined) { s.rows[t.dataset.name].name = t.value; persist(); return; }
-    if (t.dataset.va !== undefined) { const i = t.dataset.va; s.rows[i].va = t.value === '' ? '' : parseFloat(t.value); persist(); refreshSummary(); app.querySelector('#meta' + i).innerHTML = metaHtml(s.rows[i], i); return; }
+    if (t.dataset.va !== undefined || t.dataset.qty !== undefined) {
+      const i = t.dataset.va ?? t.dataset.qty, k = t.dataset.va !== undefined ? 'va' : 'qty';
+      s.rows[i][k] = t.value === '' ? '' : parseFloat(t.value); persist(); refreshSummary(); app.querySelector('#meta' + i).innerHTML = metaHtml(s.rows[i], i); return;
+    }
+    if (t.dataset.addn !== undefined) { addN = Math.max(1, Math.min(50, parseInt(t.value, 10) || 1)); return; }
     if (t.dataset.df !== undefined) { s.df = parseFloat(t.value) || 100; persist(); refreshSummary(); }
   };
   app.onchange = e => {
@@ -127,7 +136,7 @@ export function loadView(app, defRefs = []) {
       if (s.system === 3) s.rows = balancePhases(s.rows.map(r => ({ ...r, ph: r.ph === 'L' ? 'A' : r.ph })));
       persist(); render();
     } else if (d.quick !== undefined) {
-      const [l, va, ph] = QUICK[d.quick]; addRow(l, va, ph); persist(); render();
+      const [l, q, va, ph] = QUICK[d.quick]; for (let k = 0; k < addN; k++) addRow(l, q, va, ph); persist(); render();
       const last = app.querySelector('#rows .circ:last-child input[type=text]'); last?.scrollIntoView({ block: 'center' });
     } else if (d.ph !== undefined) {
       const order = ['A', 'B', 'C', 'ABC'], r = s.rows[d.ph];

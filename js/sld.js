@@ -37,12 +37,13 @@ export function summarize(s) {
   const df = (Number(s.df) || 100) / 100;
   const sum = { A: 0, B: 0, C: 0, L: 0 };
   const rows = s.rows.map((x, i) => {
-    const va = Number(x.va) || 0, ph = phaseOf(x, system);
+    const qty = x.qty === undefined || x.qty === '' ? 1 : Math.max(0, Number(x.qty) || 0);
+    const unit = Number(x.va) || 0, va = qty * unit, ph = phaseOf(x, system);
     const isAuto = x.cb === 'auto' || x.cb === '' || x.cb == null;
     const cb = isAuto ? autoCb(va, ph) : Number(x.cb);
     if (ph === 'ABC') { sum.A += va / 3; sum.B += va / 3; sum.C += va / 3; } else sum[ph] += va;
     const cab = cableFor(cb, 'iec01', 40, 1, ph === 'ABC' ? 3 : 1);
-    return { no: i + 1, name: x.name, va, cb, cbAuto: isAuto, ph, poles: ph === 'ABC' ? '3P' : '1P', cable: cab.size, ground: groundFor(cb) };
+    return { no: i + 1, name: x.name, qty, unit, va, cb, cbAuto: isAuto, ph, poles: ph === 'ABC' ? '3P' : '1P', cable: cab.size, ground: groundFor(cb) };
   });
   const total = system === 3 ? sum.A + sum.B + sum.C : sum.L;
   const demand = total * df;
@@ -57,8 +58,9 @@ export function summarize(s) {
 // แผ่นงาน Excel ตารางโหลด (มีสูตร SUM ให้แก้ต่อใน Excel ได้)
 export function loadSheet(p, project, dateStr) {
   const three = p.system === 3;
-  const head = ['ลำดับ', 'รายละเอียดวงจร', 'เฟส', 'ขั้ว', 'โหลด (VA)', 'CB (AT)', 'ขนาดสาย (mm²)', 'สายดิน (mm²)', ...(three ? ['เฟส A (VA)', 'เฟส B (VA)', 'เฟส C (VA)'] : [])];
-  const R0 = 8; // แถวแรกของข้อมูล (นับจาก 1)
+  // A ลำดับ | B วงจร | C จำนวน | D VA/จุด | E เฟส | F ขั้ว | G VA รวม | H CB | I สาย | J สายดิน | K-M เฟส A-C
+  const head = ['ลำดับ', 'รายละเอียดวงจร', 'จำนวน', 'VA/จุด', 'เฟส', 'ขั้ว', 'โหลดรวม (VA)', 'CB (AT)', 'ขนาดสาย (mm²)', 'สายดิน (mm²)', ...(three ? ['เฟส A (VA)', 'เฟส B (VA)', 'เฟส C (VA)'] : [])];
+  const R0 = 8;
   const rows = [
     [{ v: 'ตารางโหลด (Load Schedule)', s: 't' }],
     [{ v: 'โปรเจค', s: 'b' }, project],
@@ -70,24 +72,24 @@ export function loadSheet(p, project, dateStr) {
   ];
   p.rows.forEach((x, i) => {
     const r = R0 + i;
-    rows.push([x.no, x.name, x.ph, x.poles, x.va, x.cb, x.cable ?? '–', x.ground ?? '–',
-      ...(three ? ['A', 'B', 'C'].map(ph => ({ f: `IF(C${r}="${ph}",E${r},IF(C${r}="ABC",E${r}/3,0))`, v: x.ph === ph ? x.va : x.ph === 'ABC' ? x.va / 3 : 0 })) : [])]);
+    rows.push([x.no, x.name, x.qty, x.unit, x.ph, x.poles, { f: `C${r}*D${r}`, v: x.va }, x.cb, x.cable ?? '–', x.ground ?? '–',
+      ...(three ? ['A', 'B', 'C'].map(ph => ({ f: `IF(E${r}="${ph}",G${r},IF(E${r}="ABC",G${r}/3,0))`, v: x.ph === ph ? x.va : x.ph === 'ABC' ? x.va / 3 : 0 })) : [])]);
   });
-  const last = R0 + p.rows.length - 1, T = last + 1;
-  rows.push([null, { v: 'รวม', s: 'b' }, null, null, { f: `SUM(E${R0}:E${last})`, v: p.total, s: 'bn' }, null, null, null,
-    ...(three ? ['I', 'J', 'K'].map((c, k) => ({ f: `SUM(${c}${R0}:${c}${last})`, v: p.sum['ABC'[k]], s: 'bn' })) : [])]);
+  const last = R0 + Math.max(p.rows.length, 1) - 1, T = last + 1;
+  rows.push([null, { v: 'รวม', s: 'b' }, null, null, null, null, { f: `SUM(G${R0}:G${last})`, v: p.total, s: 'bn' }, null, null, null,
+    ...(three ? ['K', 'L', 'M'].map((c, k) => ({ f: `SUM(${c}${R0}:${c}${last})`, v: p.sum['ABC'[k]], s: 'bn' })) : [])]);
   rows.push([]);
-  rows.push([null, { v: 'Demand factor (%)', s: 'b' }, null, null, p.df]);
+  rows.push([null, { v: 'Demand factor (%)', s: 'b' }, null, null, null, null, p.df]);
   const D = T + 2;
-  rows.push([null, { v: 'โหลดหลังคิด DF (kVA)', s: 'b' }, null, null, { f: `E${T}*E${D}/100/1000`, v: p.demand / 1000, s: 'bn' }]);
-  rows.push([null, { v: three ? 'กระแสเฟสสูงสุด (A)' : 'กระแสโหลด (A)', s: 'b' }, null, null,
-    { f: three ? `MAX(I${T}:K${T})*E${D}/100/230` : `E${T}*E${D}/100/230`, v: p.iMax, s: 'bn' }]);
-  if (three) rows.push([null, { v: 'ความไม่สมดุลเฟส (%)', s: 'b' }, null, null, { f: `IF(AVERAGE(I${T}:K${T})=0,0,(MAX(I${T}:K${T})-AVERAGE(I${T}:K${T}))/AVERAGE(I${T}:K${T})*100)`, v: p.unbalance, s: 'bn' }]);
-  rows.push([null, { v: 'เบรกเกอร์เมนตู้ (AT)', s: 'b' }, null, null, p.mainAt ?? '–']);
-  rows.push([null, { v: 'สายป้อนตู้ (mm²)', s: 'b' }, null, null, p.feeder ?? '–']);
+  rows.push([null, { v: 'โหลดหลังคิด DF (kVA)', s: 'b' }, null, null, null, null, { f: `G${T}*G${D}/100/1000`, v: p.demand / 1000, s: 'bn' }]);
+  rows.push([null, { v: three ? 'กระแสเฟสสูงสุด (A)' : 'กระแสโหลด (A)', s: 'b' }, null, null, null, null,
+    { f: three ? `MAX(K${T}:M${T})*G${D}/100/230` : `G${T}*G${D}/100/230`, v: p.iMax, s: 'bn' }]);
+  if (three) rows.push([null, { v: 'ความไม่สมดุลเฟส (%)', s: 'b' }, null, null, null, null, { f: `IF(AVERAGE(K${T}:M${T})=0,0,(MAX(K${T}:M${T})-AVERAGE(K${T}:M${T}))/AVERAGE(K${T}:M${T})*100)`, v: p.unbalance, s: 'bn' }]);
+  rows.push([null, { v: 'เบรกเกอร์เมนตู้ (AT)', s: 'b' }, null, null, null, null, p.mainAt ?? '–']);
+  rows.push([null, { v: 'สายป้อนตู้ (mm²)', s: 'b' }, null, null, null, null, p.feeder ?? '–']);
   rows.push([]);
   rows.push([null, 'หมายเหตุ: ขนาดสาย/สายดินคำนวณจากค่าตัวอย่าง ต้องตรวจกับ วสท. 022001-22 ตารางที่ 5-20 และ 4-2 ก่อนใช้งานจริง']);
-  return { name: p.name, rows, cols: [7, 30, 7, 7, 12, 9, 14, 12, ...(three ? [12, 12, 12] : [])] };
+  return { name: p.name, rows, cols: [7, 28, 8, 9, 7, 7, 13, 9, 13, 11, ...(three ? [12, 12, 12] : [])] };
 }
 
 function mainCable(at) {

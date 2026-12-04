@@ -39,10 +39,10 @@ export function printLoad(app) {
   <div class="wrap"><div class="sheetp">
     <h2 style="margin:0 0 4px">ตารางโหลด (Load Schedule) · ${esc(p.name)}</h2>
     <div style="font-size:13px;margin-bottom:10px">โปรเจค: ${esc(project())} · ระบบ: ${three ? '3 เฟส 4 สาย 400/230 V' : '1 เฟส 2 สาย 230 V'} · วันที่: ${today()}</div>
-    <table><tr><th>ลำดับ</th><th>รายละเอียดวงจร</th><th>เฟส</th><th>ขั้ว</th><th>VA</th><th>CB (AT)</th><th>สาย (mm²)</th><th>สายดิน</th>${three ? '<th>A</th><th>B</th><th>C</th>' : ''}</tr>
-    ${p.rows.map(x => `<tr><td>${x.no}</td><td>${esc(x.name)}</td><td>${x.ph}</td><td>${x.poles}</td><td class="n">${fmt(x.va, 0)}</td><td class="n">${x.cb}</td><td class="n">${x.cable ?? '–'}</td><td class="n">${x.ground ?? '–'}</td>
+    <table><tr><th>ลำดับ</th><th>รายละเอียดวงจร</th><th>จำนวน</th><th>VA/จุด</th><th>เฟส</th><th>ขั้ว</th><th>VA รวม</th><th>CB (AT)</th><th>สาย (mm²)</th><th>สายดิน</th>${three ? '<th>A</th><th>B</th><th>C</th>' : ''}</tr>
+    ${p.rows.map(x => `<tr><td>${x.no}</td><td>${esc(x.name)}</td><td class="n">${fmt(x.qty, 0)}</td><td class="n">${fmt(x.unit, 0)}</td><td>${x.ph}</td><td>${x.poles}</td><td class="n">${fmt(x.va, 0)}</td><td class="n">${x.cb}</td><td class="n">${x.cable ?? '–'}</td><td class="n">${x.ground ?? '–'}</td>
       ${three ? ['A', 'B', 'C'].map(ph => `<td class="n">${fmt(x.ph === ph ? x.va : x.ph === 'ABC' ? x.va / 3 : 0, 0)}</td>`).join('') : ''}</tr>`).join('')}
-    <tr><td></td><td><b>รวม</b></td><td></td><td></td><td class="n"><b>${fmt(p.total, 0)}</b></td><td></td><td></td><td></td>${three ? ['A', 'B', 'C'].map(ph => `<td class="n"><b>${fmt(p.sum[ph], 0)}</b></td>`).join('') : ''}</tr></table>
+    <tr><td></td><td><b>รวม</b></td><td></td><td></td><td></td><td></td><td class="n"><b>${fmt(p.total, 0)}</b></td><td></td><td></td><td></td>${three ? ['A', 'B', 'C'].map(ph => `<td class="n"><b>${fmt(p.sum[ph], 0)}</b></td>`).join('') : ''}</tr></table>
     <table style="margin-top:10px;width:auto"><tr><td>Demand factor</td><td class="n">${fmt(p.df, 0)} %</td></tr><tr><td>โหลดหลังคิด DF</td><td class="n">${fmt(p.demand / 1000, 2)} kVA</td></tr>
     <tr><td>${three ? 'กระแสเฟสสูงสุด' : 'กระแสโหลด'}</td><td class="n">${fmt(p.iMax, 1)} A</td></tr>${three ? `<tr><td>ความไม่สมดุลเฟส</td><td class="n">${fmt(p.unbalance, 0)} %</td></tr>` : ''}
     <tr><td>CB เมนตู้</td><td class="n">${p.mainAt ?? '–'} AT</td></tr><tr><td>สายป้อน</td><td class="n">${p.feeder ?? '–'} mm²</td></tr></table>

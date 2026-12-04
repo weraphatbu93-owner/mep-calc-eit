@@ -10,16 +10,15 @@ export default [
 {
   id: 'acquick', fav: true, short: 'หาขนาด แอร์', name: 'หาขนาดแอร์ (แบบเร็ว)', sub: 'พื้นที่ → BTU/h',
   inputs: [
-    { id: 'room', type: 'pills', label: 'ประเภทห้อง (BTU/m² ตัวอย่าง)', cols: 2, default: 800, options: [[700, 'ห้องนอน · 700'], [800, 'ห้องทำงาน · 800'], [900, 'ห้องรับแขก · 900'], [1000, 'ร้านค้า/ประชุม · 1000']], onChange: s => { s.f = s.room; } },
+    { id: 'room', type: 'pills', label: 'ประเภทห้อง (BTU/m² ตัวอย่าง)', cols: 2, custom: 'หรือพิมพ์ BTU/m² เอง', default: 800, options: [[700, 'ห้องนอน · 700'], [800, 'ห้องทำงาน · 800'], [900, 'ห้องรับแขก · 900'], [1000, 'ร้านค้า/ประชุม · 1000']] },
     { type: 'card' },
     { id: 'w', type: 'number', label: 'กว้าง', unit: 'm', default: 4 },
     { id: 'l', type: 'number', label: 'ยาว', unit: 'm', default: 5 },
-    { id: 'f', type: 'number', label: 'BTU/m²', default: 800 },
-    { id: 'ppl', type: 'number', label: 'จำนวนคน', default: 2 },
-    { id: 'sun', type: 'toggle', label: 'โดนแดดบ่าย / ชั้นบนสุด (+10%)', default: false },
+    { id: 'ppl', adv: true, type: 'number', label: 'จำนวนคน', default: 2 },
+    { id: 'sun', adv: true, type: 'toggle', label: 'โดนแดดบ่าย / ชั้นบนสุด (+10%)', default: false },
   ],
   compute(s) {
-    const btu = Math.round((s.w * s.l * s.f + Math.max(0, s.ppl - 2) * 600) * (s.sun ? 1.1 : 1));
+    const btu = Math.round((s.w * s.l * (Number(s.room) || 800) + Math.max(0, s.ppl - 2) * 600) * (s.sun ? 1.1 : 1));
     const u = pickUnit(btu);
     return { label: 'ขนาดเครื่องที่แนะนำ', value: u ? u.toLocaleString() : 'หลายเครื่อง', unit: 'BTU/h', demo: true, rows: [['ภาระคำนวณ', btu.toLocaleString() + ' BTU/h'], ['ตันความเย็น', fmt(btu / 12000, 2) + ' TR']] };
   },
@@ -32,20 +31,20 @@ export default [
     { type: 'card', title: 'เปลือกอาคาร' },
     { id: 'area', type: 'number', label: 'พื้นที่ห้อง', unit: 'm²', default: 60 },
     { id: 'wall', type: 'number', label: 'ผนังทึบภายนอก', unit: 'm²', default: 30 },
-    { id: 'uw', type: 'number', label: 'U ผนัง', unit: 'W/m²K', default: 2.0 },
-    { id: 'dte', type: 'number', label: 'ΔT เทียบเท่าผนัง', unit: 'K', default: 12 },
+    { id: 'uw', adv: true, type: 'number', label: 'U ผนัง', unit: 'W/m²K', default: 2.0 },
+    { id: 'dte', adv: true, type: 'number', label: 'ΔT เทียบเท่าผนัง', unit: 'K', default: 12 },
     { id: 'glass', type: 'number', label: 'กระจก', unit: 'm²', default: 12 },
-    { id: 'sg', type: 'number', label: 'ความร้อนแดดผ่านกระจก (SHGF×SC)', unit: 'W/m²', default: 250 },
+    { id: 'sg', adv: true, type: 'number', label: 'ความร้อนแดดผ่านกระจก (SHGF×SC)', unit: 'W/m²', default: 250 },
     { id: 'roof', type: 'number', label: 'หลังคา/ฝ้าใต้หลังคา', unit: 'm²', default: 0 },
     { type: 'card', title: 'ภายใน' },
     { id: 'ppl', type: 'number', label: 'จำนวนคน', default: 8 },
     { id: 'lpd', type: 'number', label: 'แสงสว่าง', unit: 'W/m²', default: 10 },
     { id: 'eq', type: 'number', label: 'อุปกรณ์', unit: 'W', default: 1200 },
     { type: 'card', title: 'อากาศภายนอก' },
-    { id: 'oa', type: 'number', label: 'อากาศภายนอกต่อคน', unit: 'L/s', default: 10 },
-    { id: 'dt', type: 'number', label: 'ΔT ภายนอก-ภายใน', unit: 'K', default: 10 },
-    { id: 'dw', type: 'number', label: 'Δ ความชื้น', unit: 'g/kg', default: 8 },
-    { id: 'sf', type: 'number', label: 'เผื่อ', unit: '%', default: 10 },
+    { id: 'oa', adv: true, type: 'number', label: 'อากาศภายนอกต่อคน', unit: 'L/s', default: 10 },
+    { id: 'dt', adv: true, type: 'number', label: 'ΔT ภายนอก-ภายใน', unit: 'K', default: 10 },
+    { id: 'dw', adv: true, type: 'number', label: 'Δ ความชื้น', unit: 'g/kg', default: 8 },
+    { id: 'sf', adv: true, type: 'number', label: 'เผื่อ', unit: '%', default: 10 },
   ],
   compute(s) {
     const wall = s.uw * s.wall * s.dte, glass = s.glass * s.sg + 5.8 * s.glass * s.dt, roof = s.roof * 1.5 * 20;
@@ -67,8 +66,8 @@ export default [
     { id: 'ref', type: 'select', label: 'น้ำยา', default: 'R32', options: [['R32', 'R32'], ['R410A', 'R410A']] },
     { id: 'l', type: 'number', label: 'ความยาวท่อ', unit: 'm', default: 8 },
     { id: 'h', type: 'number', label: 'ความสูงต่าง IN–OUT', unit: 'm', default: 3 },
-    { id: 'std', type: 'number', label: 'ความยาวที่บรรจุน้ำยามา', unit: 'm', default: 7.5 },
-    { id: 'add', type: 'number', label: 'เติมน้ำยาเพิ่มต่อเมตร', unit: 'g/m', default: 20 },
+    { id: 'std', adv: true, type: 'number', label: 'ความยาวที่บรรจุน้ำยามา', unit: 'm', default: 7.5 },
+    { id: 'add', adv: true, type: 'number', label: 'เติมน้ำยาเพิ่มต่อเมตร', unit: 'g/m', default: 20 },
   ],
   compute(s) {
     const t = REFRIG[s.c], extra = Math.max(0, s.l - s.std) * s.add;

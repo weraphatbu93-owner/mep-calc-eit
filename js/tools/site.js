@@ -19,7 +19,7 @@ export default [
       default: [{ name: 'ทาวเวอร์เครน', kw: 45, qty: 1, df: 100 }, { name: 'เครื่องเชื่อม', kw: 10, qty: 3, df: 60 }, { name: 'ไฟส่องสว่างไซต์', kw: 0.4, qty: 20, df: 100 }, { name: 'ปั๊มน้ำ', kw: 2.2, qty: 2, df: 80 }],
       fields: [{ id: 'kw', label: 'kW/ชิ้น', type: 'number' }, { id: 'qty', label: 'จำนวน', type: 'number' }, { id: 'df', label: 'ใช้พร้อมกัน %', type: 'number' }] },
     { type: 'card' },
-    { id: 'pf', type: 'number', label: 'Power factor', default: 0.8 },
+    { id: 'pf', adv: true, type: 'number', label: 'Power factor', default: 0.8 },
   ],
   compute(s) {
     const kw = s.rows.reduce((a, x) => a + (Number(x.kw) || 0) * (Number(x.qty) || 0) * (Number(x.df) || 0) / 100, 0);

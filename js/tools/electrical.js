@@ -16,13 +16,13 @@ export default [
   id: 'cable', fav: true, short: 'ขนาดสาย ตาม CB', name: 'ขนาดสายตามเบรกเกอร์', sub: 'AT → mm² + สายดิน',
   inputs: [
     { type: 'card', title: 'พิกัดเบรกเกอร์ (AT)' },
-    { id: 'at', type: 'pills', label: '', cols: 5, default: 32, options: [16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400].map(x => [x, x]) },
+    { id: 'at', type: 'pills', label: '', cols: 5, custom: 'หรือพิมพ์พิกัด CB เอง (A)', default: 32, options: [16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400].map(x => [x, x]) },
     { type: 'card' },
     { id: 'phase', type: 'seg', default: 1, options: ph },
     { id: 'type', type: 'select', label: 'ชนิดสาย', default: 'iec01', options: wireTypeOpts.map(([k, l]) => [k, l.replace(' 1C', '')]) },
-    { id: 'method', type: 'select', label: 'วิธีเดินสาย', default: 'conduit', options: [['conduit', 'ในท่อ ในอากาศ (กลุ่ม 2)']], help: 'วิธีอื่น (ฝังดิน, รางเคเบิล) รอคีย์ตาราง 5-23, 5-30 ถึง 5-33' },
-    { id: 't', type: 'number', label: 'อุณหภูมิแวดล้อม', unit: '°C', default: 40 },
-    { id: 'n', type: 'number', label: 'จำนวนวงจรในท่อเดียวกัน', default: 1 },
+    { id: 'method', adv: true, type: 'select', label: 'วิธีเดินสาย', default: 'conduit', options: [['conduit', 'ในท่อ ในอากาศ (กลุ่ม 2)']], help: 'วิธีอื่น (ฝังดิน, รางเคเบิล) รอคีย์ตาราง 5-23, 5-30 ถึง 5-33' },
+    { id: 't', adv: true, type: 'number', label: 'อุณหภูมิแวดล้อม', unit: '°C', default: 40 },
+    { id: 'n', adv: true, type: 'number', label: 'จำนวนวงจรในท่อเดียวกัน', default: 1 },
   ],
   compute(s) {
     const c = cableFor(s.at, s.type, s.t, Math.round(s.n) || 1, s.phase);
@@ -46,7 +46,7 @@ export default [
     { id: 'phase', type: 'seg', default: 1, options: ph },
     { type: 'card' },
     { id: 'kw', type: 'number', label: 'กำลังไฟฟ้า', unit: 'kW', default: 3.5 },
-    { id: 'pf', type: 'number', label: 'Power factor', default: 0.9 },
+    { id: 'pf', adv: true, type: 'number', label: 'Power factor', default: 0.9 },
     { id: 'cont', type: 'toggle', label: 'โหลดต่อเนื่อง (×1.25)', default: true },
   ],
   compute(s) {
@@ -65,8 +65,7 @@ export default [
     { id: 'cs', type: 'select', label: 'ขนาด', default: 1, options: s => CONDUIT[s.ct][1].map((x, i) => [i, x[0]]) },
     { type: 'card', title: 'เกณฑ์การบรรจุ' },
     { id: 'lm', type: 'seg', default: 'eit', options: [['eit', 'ตาม วสท. (อัตโนมัติ)'], ['custom', 'กำหนด % เอง']] },
-    { id: 'pct', type: 'pills', label: 'เลือก % สูงสุดที่ยอมให้บรรจุ', cols: 5, default: 40, options: [[20, '20%'], [31, '31%'], [40, '40%'], [53, '53%'], [60, '60%']], show: s => s.lm === 'custom' },
-    { id: 'pctx', type: 'number', label: 'หรือพิมพ์ % เอง', unit: '%', default: '', show: s => s.lm === 'custom', help: 'เว้นว่างเพื่อใช้ค่าที่เลือกด้านบน' },
+    { id: 'pct', type: 'pills', label: 'เลือก % สูงสุดที่ยอมให้บรรจุ', cols: 5, custom: 'หรือพิมพ์ % เอง', default: 40, options: [[20, '20%'], [31, '31%'], [40, '40%'], [53, '53%'], [60, '60%']], show: s => s.lm === 'custom' },
     { type: 'card', title: 'สายไฟในท่อ' },
     { id: 'g', type: 'rows', default: [{ type: 'iec01', size: '2.5', n: 6 }, { type: 'iec01', size: '2.5', n: 1 }], newRow: { type: 'iec01', size: '2.5', n: 1 }, addLabel: 'เพิ่มสายอีกขนาด (เช่น สายดิน)',
       fields: [{ id: 'type', label: 'ชนิด', type: 'select', options: wireTypeOpts }, { id: 'size', label: 'ขนาด', type: 'select', options: WIRE_SIZES.map(x => [String(x), x + ' mm²']) }, { id: 'n', label: 'จำนวน', type: 'number' }] },
@@ -79,7 +78,7 @@ export default [
     s.g.forEach(g => { const od = WIRE_OD[g.type][WIRE_SIZES.indexOf(Number(g.size))]; for (let i = 0; i < (Number(g.n) || 0); i++) ods.push(od); });
     const f = fill(area, ods);
     const auto = ww ? 20 : f.limit;
-    const limit = s.lm === 'custom' ? (Number(s.pctx) > 0 ? Number(s.pctx) : Number(s.pct)) : auto;
+    const limit = s.lm === 'custom' ? Number(s.pct) || auto : auto;
     const ok = f.pct <= limit && (!ww || ods.length <= 30);
     const g0 = s.g[0], od0 = g0 ? WIRE_OD[g0.type][WIRE_SIZES.indexOf(Number(g0.size))] : 0;
     const left = od0 ? Math.max(0, Math.floor((area * limit / 100 - f.wires) / (Math.PI * od0 * od0 / 4))) : 0;
@@ -142,9 +141,9 @@ export default [
     { id: 'l', type: 'number', label: 'ยาว', unit: 'm', default: 8 },
     { id: 'e', type: 'number', label: 'lux เป้าหมาย', default: 300 },
     { id: 'f', type: 'number', label: 'ลูเมนต่อโคม', unit: 'lm', default: 3600 },
-    { id: 'cu', type: 'number', label: 'CU', default: 0.6 },
-    { id: 'mf', type: 'number', label: 'MF', default: 0.8 },
-    { id: 'w1', type: 'number', label: 'วัตต์ต่อโคม', unit: 'W', default: 36 },
+    { id: 'cu', adv: true, type: 'number', label: 'CU', default: 0.6 },
+    { id: 'mf', adv: true, type: 'number', label: 'MF', default: 0.8 },
+    { id: 'w1', adv: true, type: 'number', label: 'วัตต์ต่อโคม', unit: 'W', default: 36 },
   ],
   compute(s) {
     const a = s.w * s.l, L = lumens({ e: s.e, area: a, flux: s.f, cu: s.cu, mf: s.mf });
@@ -161,8 +160,8 @@ export default [
     { id: 'size', type: 'select', label: 'ขนาดสาย', default: '6', options: WIRE_SIZES.map(x => [String(x), x + ' mm²']) },
     { id: 'len', type: 'number', label: 'ความยาวสาย (ทางเดียว)', unit: 'm', default: 40 },
     { id: 'i', type: 'number', label: 'กระแสโหลด', unit: 'A', default: 25 },
-    { id: 'pf', type: 'number', label: 'Power factor', default: 0.9 },
-    { id: 'lim', type: 'number', label: 'เกณฑ์ที่ยอมรับ', unit: '%', default: 3, help: 'ตามภาคผนวก ฐ' },
+    { id: 'pf', adv: true, type: 'number', label: 'Power factor', default: 0.9 },
+    { id: 'lim', adv: true, type: 'number', label: 'เกณฑ์ที่ยอมรับ', unit: '%', default: 3, help: 'ตามภาคผนวก ฐ' },
   ],
   compute(s) {
     const v = V(s.phase), d = voltageDrop({ size: Number(s.size), lenM: s.len, amps: s.i, phase: s.phase, v, pf: s.pf });
@@ -210,9 +209,9 @@ export default [
     { id: 'phase', type: 'seg', default: 3, options: ph },
     { type: 'card' },
     { id: 'kw', type: 'number', label: 'กำลังมอเตอร์', unit: 'kW', default: 7.5 },
-    { id: 'pf', type: 'number', label: 'Power factor', default: 0.85 },
-    { id: 'eff', type: 'number', label: 'ประสิทธิภาพ', unit: '%', default: 88 },
-    { id: 'start', type: 'select', label: 'วิธีสตาร์ท', default: 'dol', options: [['dol', 'DOL'], ['sd', 'Star-Delta'], ['vfd', 'Soft starter / VFD']] },
+    { id: 'pf', adv: true, type: 'number', label: 'Power factor', default: 0.85 },
+    { id: 'eff', adv: true, type: 'number', label: 'ประสิทธิภาพ', unit: '%', default: 88 },
+    { id: 'start', adv: true, type: 'select', label: 'วิธีสตาร์ท', default: 'dol', options: [['dol', 'DOL'], ['sd', 'Star-Delta'], ['vfd', 'Soft starter / VFD']] },
   ],
   compute(s) {
     const flc = current(s.kw / (s.eff / 100), s.pf, s.phase, V(s.phase));
@@ -230,7 +229,7 @@ export default [
       default: [{ type: 'cv', size: '95', n: 4 }, { type: 'cv', size: '50', n: 4 }],
       fields: [{ id: 'type', label: 'ชนิด', type: 'select', options: wireTypeOpts }, { id: 'size', label: 'ขนาด', type: 'select', options: WIRE_SIZES.map(x => [String(x), x + ' mm²']) }, { id: 'n', label: 'จำนวน', type: 'number' }] },
     { type: 'card' },
-    { id: 'gap', type: 'number', label: 'เผื่อช่องว่าง', unit: '%', default: 20 },
+    { id: 'gap', adv: true, type: 'number', label: 'เผื่อช่องว่าง', unit: '%', default: 20 },
   ],
   compute(s) {
     let sum = 0, n = 0;
@@ -277,8 +276,8 @@ export default [
     { id: 'kind', type: 'seg', default: 'tx', options: [['tx', 'หม้อแปลง'], ['gen', 'เครื่องกำเนิดไฟฟ้า']] },
     { type: 'card' },
     { id: 'kw', type: 'number', label: 'โหลดหลังคิด Demand', unit: 'kW', default: 300 },
-    { id: 'pf', type: 'number', label: 'Power factor', default: 0.85 },
-    { id: 'spare', type: 'number', label: 'เผื่อขยาย', unit: '%', default: 20 },
+    { id: 'pf', adv: true, type: 'number', label: 'Power factor', default: 0.85 },
+    { id: 'spare', adv: true, type: 'number', label: 'เผื่อขยาย', unit: '%', default: 20 },
   ],
   compute(s) {
     const kva = s.kw / s.pf * (1 + s.spare / 100);

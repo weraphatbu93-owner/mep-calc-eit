@@ -35,7 +35,9 @@ function bindSearch(box, out, normal) {
 
 function home() {
   app.className = 'app';
-  const recent = store.get('mep.recent', []).filter(id => TOOLS[id]).slice(0, 4).map(id => ALL.find(t => t.id === id));
+  const cur = store.get('mep.homesys', 'e');
+  const listOf = id => { const sys = SYSTEMS.find(x => x.id === id); return sys.tools.map((t, i) => itemHtml({ ...t, sysId: sys.id, sysName: sys.name }, i)).join(''); };
+  const recent = store.get('mep.recent', []).filter(id => TOOLS[id]).slice(0, 3).map(id => ALL.find(t => t.id === id));
   const QUICK = [['#/t/load', 'e', 'ตารางโหลด', '1φ/3φ · Excel · PDF'], ['#/mdb', 's', 'ไดอะแกรมตู้ MDB', 'สร้างอัตโนมัติ'], ['#/t/cable', 'e', 'ขนาดสายตาม CB', 'AT → mm²'], ['#/t/fu', 'p', 'คำนวณ FU', 'จำนวนสุขภัณฑ์']];
   app.innerHTML = `<div class="hello"><a href="#/settings" class="sub" style="display:inline-flex;gap:4px">โปรเจค: <b>${esc(store.get('mep.project', 'โปรเจคทั่วไป'))}</b> ✎</a><h1>วันนี้คำนวณอะไรดี?</h1></div>
   <div class="wrap">
@@ -45,12 +47,14 @@ function home() {
       <div class="sec-title">เริ่มงานด่วน</div>
       <div class="tiles">${QUICK.map(([h, c, t, d]) => `<a class="tile sys-${c}" href="${h}">${esc(t)}<small>${esc(d)}</small></a>`).join('')}</div>
       ${recent.length ? `<div class="sec-title">ใช้ล่าสุด</div><div class="list">${recent.map(t => itemHtml(t)).join('')}</div>` : ''}
-      <div class="sec-title">หมวดระบบ</div>
-      <div class="sysrow">${SYSTEMS.map(x => `<a class="sysbtn sys-${x.id}" href="#/tools/${x.id}"><div class="badge" aria-hidden="true">${x.mark}</div>${esc(x.short)}<span style="font-weight:400;color:var(--muted);font-size:11px">${x.tools.length} รายการ</span></a>`).join('')}</div>
+      <div class="sec-title">เครื่องมือทั้งหมด · แตะหมวดเพื่อดู</div>
+      <div class="sysrow" role="tablist">${SYSTEMS.map(x => `<button type="button" role="tab" class="sysbtn sys-${x.id}" data-sys="${x.id}" aria-selected="${x.id === cur}" style="border:2px solid ${x.id === cur ? 'var(--ink-c)' : 'transparent'};cursor:pointer"><div class="badge" aria-hidden="true">${x.mark}</div>${esc(x.short)}<span style="font-weight:400;color:var(--muted);font-size:11px">${x.tools.length} รายการ</span></button>`).join('')}</div>
+      <div class="list" id="syslist">${listOf(cur)}</div>
       <div class="note">ค่าที่ติดป้าย “ค่าตัวอย่าง” ยังไม่ได้ตรวจกับเล่ม วสท. — ใช้ตรวจเบื้องต้น ผลออกแบบจริงต้องให้วิศวกรผู้มีใบอนุญาตตรวจสอบ</div>
     </div>
   </div>`;
   bindSearch(app.querySelector('#q'), app.querySelector('#hits'), app.querySelector('#normal'));
+  app.querySelectorAll('[data-sys]').forEach(b => b.addEventListener('click', () => { store.set('mep.homesys', b.dataset.sys); home(); document.getElementById('syslist').scrollIntoView({ block: 'start', behavior: 'smooth' }); }));
 }
 
 function toolsList(sysId) {
@@ -97,7 +101,7 @@ function settings() {
     <div class="warnbox" style="margin-top:8px">วงรอบการรับรอง วสท. 022001-22 จากสภาวิศวกรระบุถึง 12 ก.ย. 2569 — ตรวจสอบว่ามีฉบับปรับปรุงใหม่หรือไม่</div></div>
   <div class="card"><h2>สถานะข้อมูล</h2><div class="note" style="padding:0">มีเครื่องมือ ${total} รายการ · ค่าตารางส่วนใหญ่เป็นค่าตัวอย่าง (ไฟล์ js/data.js) ต้องคีย์จากเล่ม วสท. ที่ถูกลิขสิทธิ์และให้วิศวกรตรวจทานก่อนใช้งานจริง</div></div>
   <div class="card"><button class="btn" type="button" id="clear" style="border-color:var(--bad);color:var(--bad)">ล้างข้อมูลทั้งหมดในเครื่องนี้</button></div>
-  <div class="note">MEP Calc วสท. · เวอร์ชัน 1.2.0 · ทำงานออฟไลน์ได้หลังเปิดครั้งแรก</div></div>`;
+  <div class="note">MEP Calc วสท. · เวอร์ชัน 1.3.0 · ทำงานออฟไลน์ได้หลังเปิดครั้งแรก</div></div>`;
   app.querySelector('#proj').addEventListener('input', e => store.set('mep.project', e.target.value || 'โปรเจคทั่วไป'));
   app.querySelector('#clear').addEventListener('click', () => {
     if (confirm('ลบผลที่บันทึกและค่าที่กรอกไว้ทั้งหมด?')) { Object.keys(localStorage).filter(k => k.startsWith('mep.')).forEach(k => localStorage.removeItem(k)); settings(); }

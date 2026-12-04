@@ -12,7 +12,7 @@ export default [
     { id: 'l', type: 'number', label: 'ยาว', unit: 'm', default: 30 },
     { id: 'h', type: 'number', label: 'ความสูงเพดาน', unit: 'm', default: 3 },
     { id: 'sp', type: 'number', label: 'ระยะห่างระหว่างอุปกรณ์', unit: 'm', default: 9, help: 'ตามตารางในมาตรฐาน (ค่าตัวอย่าง)' },
-    { id: 'travel', type: 'number', label: 'ระยะเดินไกลสุดถึงจุดแจ้งเหตุ', unit: 'm', default: 45 },
+    { id: 'travel', adv: true, type: 'number', label: 'ระยะเดินไกลสุดถึงจุดแจ้งเหตุ', unit: 'm', default: 45 },
   ],
   compute(s) {
     const nx = Math.ceil(s.l / s.sp), ny = Math.ceil(s.w / s.sp), n = nx * ny;
@@ -30,8 +30,8 @@ export default [
     { id: 'sp', type: 'number', label: 'ระยะห่างโคมไฟฉุกเฉิน', unit: 'm', default: 10 },
     { id: 'turns', type: 'number', label: 'จุดเลี้ยว / ทางแยก / เปลี่ยนระดับ', default: 3 },
     { id: 'doors', type: 'number', label: 'ประตูทางออก', default: 2 },
-    { id: 'signd', type: 'number', label: 'ระยะมองเห็นป้าย', unit: 'm', default: 20 },
-    { id: 'hr', type: 'number', label: 'เวลาสำรองไฟ', unit: 'ชม.', default: 2 },
+    { id: 'signd', adv: true, type: 'number', label: 'ระยะมองเห็นป้าย', unit: 'm', default: 20 },
+    { id: 'hr', adv: true, type: 'number', label: 'เวลาสำรองไฟ', unit: 'ชม.', default: 2 },
   ],
   compute(s) {
     const lamps = Math.ceil(s.len / s.sp) + s.turns + s.doors;
@@ -45,7 +45,7 @@ export default [
   inputs: [
     { id: 'gpm', type: 'number', label: 'อัตราไหล', unit: 'gpm', default: 500 },
     { id: 'psi', type: 'number', label: 'แรงดันที่ต้องการ', unit: 'psi', default: 100 },
-    { id: 'eff', type: 'number', label: 'ประสิทธิภาพปั๊ม', unit: '%', default: 65 },
+    { id: 'eff', adv: true, type: 'number', label: 'ประสิทธิภาพปั๊ม', unit: '%', default: 65 },
     { id: 'min', type: 'number', label: 'เวลาสำรองน้ำ', unit: 'นาที', default: 30 },
   ],
   compute(s) {

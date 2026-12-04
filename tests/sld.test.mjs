@@ -49,3 +49,8 @@ test('จัดเฟสอัตโนมัติทำให้สมดุ�
   const after = summarize({ system: 3, rows: balancePhases(rows) }).unbalance;
   assert.ok(before > 100 && after < 10, `${before} → ${after}`);
 });
+
+test('จำนวนจุด × VA ต่อจุด', () => {
+  const p = summarize({ system: 1, rows: [{ name: 'โคม', qty: 10, va: 40 }, { name: 'เต้ารับ', qty: '', va: 180 }] });
+  assert.equal(p.rows[0].va, 400); assert.equal(p.rows[1].va, 180); assert.equal(p.total, 580);
+});

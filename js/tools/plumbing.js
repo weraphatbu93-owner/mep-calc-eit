@@ -35,7 +35,7 @@ export default [
     { id: 'fu', type: 'number', label: 'FU รวม', default: 18, help: () => `ค่าล่าสุดจากหน้าคำนวณ FU: ${last().fu}`, show: s => s.src === 'fu' },
     { id: 'q', type: 'number', label: 'อัตราการไหล', unit: 'L/s', default: 1.2, show: s => s.src === 'q' },
     { id: 'mat', type: 'select', label: 'ชนิดท่อ', default: 'ppr', options: matOpts },
-    { id: 'v', type: 'number', label: 'ความเร็วสูงสุด', unit: 'm/s', default: 2.0, help: 'ไม่เกิน ~3 m/s (10 ft/s)' },
+    { id: 'v', adv: true, type: 'number', label: 'ความเร็วสูงสุด', unit: 'm/s', default: 2.0, help: 'ไม่เกิน ~3 m/s (10 ft/s)' },
   ],
   compute(s) {
     const q = s.src === 'fu' ? gpmToLs(hunterGpm(s.fu)) : s.q;
@@ -104,10 +104,10 @@ export default [
     { type: 'card' },
     { id: 'q', type: 'number', label: 'อัตราการไหล', unit: 'L/s', default: 1.2 },
     { id: 'z', type: 'number', label: 'ความสูงยก', unit: 'm', default: 15 },
-    { id: 'l', type: 'number', label: 'ความยาวท่อ', unit: 'm', default: 40 },
-    { id: 'fit', type: 'number', label: 'เผื่ออุปกรณ์ข้อต่อ', unit: '%', default: 30 },
-    { id: 'pr', type: 'number', label: 'แรงดันปลายทาง', unit: 'm', default: 10, help: 'Flush valve ≈ 15 psi (10.5 m) · Flush tank ≈ 8 psi (5.6 m)' },
-    { id: 'eff', type: 'number', label: 'ประสิทธิภาพปั๊ม', unit: '%', default: 60 },
+    { id: 'l', adv: true, type: 'number', label: 'ความยาวท่อ', unit: 'm', default: 40 },
+    { id: 'fit', adv: true, type: 'number', label: 'เผื่ออุปกรณ์ข้อต่อ', unit: '%', default: 30 },
+    { id: 'pr', adv: true, type: 'number', label: 'แรงดันปลายทาง', unit: 'm', default: 10, help: 'Flush valve ≈ 15 psi (10.5 m) · Flush tank ≈ 8 psi (5.6 m)' },
+    { id: 'eff', adv: true, type: 'number', label: 'ประสิทธิภาพปั๊ม', unit: '%', default: 60 },
   ],
   compute(s) {
     const m = PIPE[s.mat], d = m[2][Math.min(Number(s.ps), m[2].length - 1)][1];
@@ -126,8 +126,8 @@ export default [
     { id: 'p', type: 'number', label: 'จำนวนผู้ใช้', unit: 'คน', default: 100 },
     { id: 'rate', type: 'number', label: 'อัตราใช้น้ำ', unit: 'ลิตร/คน/วัน', default: 200 },
     { id: 'days', type: 'number', label: 'สำรอง', unit: 'วัน', default: 1 },
-    { id: 'fire', type: 'number', label: 'น้ำสำรองดับเพลิง', unit: 'm³', default: 0, help: 'จากหน้าปั๊มดับเพลิง' },
-    { id: 'split', type: 'number', label: 'สัดส่วนถังล่าง', unit: '%', default: 67 },
+    { id: 'fire', adv: true, type: 'number', label: 'น้ำสำรองดับเพลิง', unit: 'm³', default: 0, help: 'จากหน้าปั๊มดับเพลิง' },
+    { id: 'split', adv: true, type: 'number', label: 'สัดส่วนถังล่าง', unit: '%', default: 67 },
   ],
   compute(s) {
     const use = s.p * s.rate * s.days / 1000, tot = use + s.fire;
@@ -157,7 +157,7 @@ export default [
   id: 'booster', name: 'Booster / ถังแรงดัน', sub: 'Q, แรงดันตัด-ต่อ → ขนาดถัง',
   inputs: [
     { id: 'q', type: 'number', label: 'อัตราไหลปั๊ม', unit: 'L/s', default: 1.2 },
-    { id: 'c', type: 'number', label: 'จำนวนครั้งสตาร์ทสูงสุด', unit: 'ครั้ง/ชม.', default: 15 },
+    { id: 'c', adv: true, type: 'number', label: 'จำนวนครั้งสตาร์ทสูงสุด', unit: 'ครั้ง/ชม.', default: 15 },
     { id: 'p1', type: 'number', label: 'แรงดันสั่งเดิน', unit: 'bar', default: 2.5 },
     { id: 'p2', type: 'number', label: 'แรงดันสั่งหยุด', unit: 'bar', default: 3.5 },
   ],
