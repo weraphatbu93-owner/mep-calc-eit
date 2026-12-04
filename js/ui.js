@@ -1,0 +1,172 @@
+// เอนจินฟอร์มกลาง: สร้างหน้าจอเครื่องมือจากคำนิยาม (def) ของแต่ละเครื่องมือ
+export const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export const fmt = (x, d = 2) => (typeof x === 'number' && isFinite(x)) ? x.toLocaleString('th-TH', { maximumFractionDigits: d }) : (x ?? '–');
+const ICON = {
+  back: '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>',
+  book: '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true" style="color:currentColor"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M8 7h7"/></svg>',
+  x: '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+};
+export { ICON };
+
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ } },
+};
+export { store };
+
+function defaults(def) {
+  const s = {};
+  for (const f of def.inputs) {
+    if (!f.id) continue;
+    s[f.id] = typeof f.default === 'object' && f.default !== null ? JSON.parse(JSON.stringify(f.default)) : f.default;
+  }
+  return s;
+}
+const opts = (f, s) => (typeof f.options === 'function' ? f.options(s) : f.options);
+
+export function openSheet(title, sub, bodyHtml) {
+  const back = document.createElement('div');
+  back.className = 'sheet-back';
+  back.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <div><div style="font-size:18px;font-weight:700">${esc(title)}</div><div style="font-size:12.5px;color:var(--muted)">${esc(sub)}</div></div>
+      <button class="iconbtn" style="background:#F2F4F7" aria-label="ปิด" data-close>${ICON.x}</button>
+    </div><div class="scroll">${bodyHtml}</div></div>`;
+  const close = () => back.remove();
+  back.addEventListener('click', e => { if (e.target === back || e.target.closest('[data-close]')) close(); });
+  document.body.appendChild(back);
+  back.querySelector('[data-close]').focus();
+}
+
+export function refsHtml(refs) {
+  return refs.map(r => `<div class="ref">
+    <div class="t">${esc(r.t)}</div><div class="s">${esc(r.s)}</div>
+    <div class="pl"><span>${esc(r.l)}</span>${r.p ? `<span>${esc(r.p)}</span>` : ''}</div>
+    ${r.n ? `<div class="n">${esc(r.n)}</div>` : ''}
+    <div style="font-size:12px;font-weight:600;color:${r.ok ? 'var(--ok)' : 'var(--warn)'}">${r.ok ? 'ยืนยันจากสารบัญ วสท. · ตรวจกับเล่มจริงอีกครั้ง' : 'ยังไม่ยืนยัน — ใช้ตรวจเบื้องต้นเท่านั้น'}</div>
+  </div>`).join('');
+}
+
+function fieldHtml(f, s, i) {
+  const v = s[f.id];
+  const help = f.help ? `<span class="help">${esc(typeof f.help === 'function' ? f.help(s) : f.help)}</span>` : '';
+  switch (f.type) {
+    case 'number':
+      return `<label class="field"><span class="lab">${esc(f.label)}${f.unit ? ` (${esc(f.unit)})` : ''}${help}</span>
+        <input type="number" inputmode="decimal" step="${f.step ?? 'any'}" value="${esc(v)}" data-i="${i}"></label>`;
+    case 'text': case 'date':
+      return `<label class="field"><span class="lab">${esc(f.label)}${help}</span><input type="${f.type}" value="${esc(v)}" data-i="${i}"></label>`;
+    case 'toggle':
+      return `<label class="field"><span class="lab">${esc(f.label)}${help}</span><input type="checkbox" ${v ? 'checked' : ''} data-i="${i}"></label>`;
+    case 'select':
+      return `<label class="stack">${esc(f.label)}<select data-i="${i}">${opts(f, s).map(([k, l]) => `<option value="${esc(k)}" ${String(k) === String(v) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>${help}</label>`;
+    case 'seg': {
+      const o = opts(f, s);
+      return `${f.label ? `<div class="stack">${esc(f.label)}</div>` : ''}<div class="seg" role="group" style="grid-template-columns:repeat(${o.length},minmax(0,1fr))">${o.map(([k, l]) => `<button type="button" aria-pressed="${String(k) === String(v)}" data-i="${i}" data-v="${esc(k)}">${esc(l)}</button>`).join('')}</div>`;
+    }
+    case 'pills': {
+      const o = opts(f, s);
+      return `<div class="stack">${esc(f.label)}</div><div class="pills" role="group" style="grid-template-columns:repeat(${f.cols || 4},minmax(0,1fr))">${o.map(([k, l]) => `<button type="button" aria-pressed="${String(k) === String(v)}" data-i="${i}" data-v="${esc(k)}">${esc(l)}</button>`).join('')}</div>`;
+    }
+    case 'counters':
+      return `${f.label ? `<div class="stack">${esc(f.label)}</div>` : ''}${f.items.map(([k, l, sub]) => `<div class="field"><span class="lab">${esc(l)}${sub ? `<span class="help">${esc(typeof sub === 'function' ? sub(s) : sub)}</span>` : ''}</span>
+        <span class="stepper"><button type="button" aria-label="ลด ${esc(l)}" data-i="${i}" data-k="${esc(k)}" data-d="-1">−</button><span class="n">${v[k] || 0}</span><button type="button" class="plus" aria-label="เพิ่ม ${esc(l)}" data-i="${i}" data-k="${esc(k)}" data-d="1">+</button></span></div>`).join('')}`;
+    case 'rows':
+      return `${f.label ? `<div class="stack">${esc(f.label)}</div>` : ''}${v.map((row, ri) => `<div class="row-card">
+        ${f.title ? `<div class="rowtop"><input type="text" aria-label="${esc(f.title.label)}" value="${esc(row[f.title.id])}" data-i="${i}" data-r="${ri}" data-f="${esc(f.title.id)}"><button type="button" class="del" aria-label="ลบรายการ" data-i="${i}" data-del="${ri}">${ICON.x}</button></div>` : ''}
+        <div class="mini" style="grid-template-columns:repeat(${f.cols || f.fields.length},minmax(0,1fr))">${f.fields.map(ff => `<label>${esc(ff.label)}${ff.type === 'select'
+          ? `<select data-i="${i}" data-r="${ri}" data-f="${esc(ff.id)}">${(typeof ff.options === 'function' ? ff.options(row) : ff.options).map(([k, l]) => `<option value="${esc(k)}" ${String(k) === String(row[ff.id]) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`
+          : `<input type="${ff.type === 'text' ? 'text' : 'number'}" ${ff.type === 'text' ? '' : 'inputmode="decimal" step="any"'} value="${esc(row[ff.id])}" data-i="${i}" data-r="${ri}" data-f="${esc(ff.id)}">`}</label>`).join('')}</div>
+        ${!f.title ? `<div style="text-align:right"><button type="button" class="del" aria-label="ลบรายการ" data-i="${i}" data-del="${ri}">${ICON.x}</button></div>` : ''}
+      </div>`).join('')}<button type="button" class="add" data-i="${i}" data-add>+ ${esc(f.addLabel || 'เพิ่มรายการ')}</button>`;
+    case 'info':
+      return `<div class="note" style="padding:6px 0">${esc(typeof f.text === 'function' ? f.text(s) : f.text)}</div>`;
+    default: return '';
+  }
+}
+
+function formHtml(def, s) {
+  let html = '', open = false;
+  def.inputs.forEach((f, i) => {
+    if (f.show && !f.show(s)) return;
+    if (f.type === 'card') { if (open) html += '</div>'; html += `<div class="card">${f.title ? `<h2>${esc(f.title)}</h2>` : ''}`; open = true; return; }
+    if (!open) { html += '<div class="card">'; open = true; }
+    html += fieldHtml(f, s, i);
+  });
+  if (open) html += '</div>';
+  return html;
+}
+
+function resultHtml(def, res) {
+  const st = res.status ? `<span class="status ${res.status[0]}">${esc(res.status[1])}</span>` : '';
+  return `<div class="result" id="result">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+      <div style="min-width:0"><div class="lab">${esc(res.label)} ${res.demo ? '<span class="tag demo">ค่าตัวอย่าง</span>' : ''}</div>
+      <div class="big">${esc(res.value)} ${res.unit ? `<small>${esc(res.unit)}</small>` : ''}</div></div>${st}
+    </div>
+    ${res.rows?.length ? `<div class="rows">${res.rows.map(([k, v]) => `<div>${esc(k)} <b>${esc(v)}</b></div>`).join('')}</div>` : ''}
+    ${res.warn?.length ? res.warn.map(w => `<div class="warnbox">${esc(w)}</div>`).join('') : ''}
+    <div class="acts">
+      <button type="button" class="btn" data-refs>${ICON.book}ดูอ้างอิง</button>
+      <button type="button" class="btn solid" data-save>บันทึก</button>
+      ${(def.next || []).map(n => `<a class="btn" href="#/t/${esc(n.to)}">→ ${esc(n.label)}</a>`).join('')}
+    </div></div>`;
+}
+
+export function renderTool(def, root, sysColor) {
+  const key = 'mep.tool.' + def.id;
+  let s = Object.assign(defaults(def), store.get(key, {}));
+  root.className = 'app sys-' + sysColor;
+  root.innerHTML = `<div class="top"><a class="iconbtn" href="#/tools/${esc(def.sys)}" aria-label="ย้อนกลับ">${ICON.back}</a>
+    <div style="flex:1;min-width:0"><div class="kicker">${esc(def.sysName)}</div><h1>${esc(def.name)}</h1></div>
+    <button class="iconbtn" type="button" aria-label="ล้างค่าเริ่มต้น" data-reset title="ค่าเริ่มต้น"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M20 20v-6h-6M5 15a7 7 0 0 0 12 3M19 9A7 7 0 0 0 7 6"/></svg></button></div>
+    <div class="wrap"><div id="form"></div><div id="extra"></div>${def.note ? `<div class="note">${esc(def.note)}</div>` : ''}</div><div id="res"></div>`;
+  const form = root.querySelector('#form'), resEl = root.querySelector('#res'), extra = root.querySelector('#extra');
+  let last = null;
+  const recompute = () => {
+    store.set(key, s);
+    try { last = def.compute(s); } catch (e) { last = { label: 'ผลลัพธ์', value: 'กรอกข้อมูลไม่ครบ', warn: [String(e.message || e)] }; }
+    extra.innerHTML = last.extra || '';
+    resEl.innerHTML = resultHtml(def, last);
+  };
+  const rerender = () => { form.innerHTML = formHtml(def, s); recompute(); };
+  const parse = (f, raw) => (f.type === 'number' ? (raw === '' ? '' : parseFloat(raw)) : raw);
+
+  form.addEventListener('input', e => {
+    const t = e.target, f = def.inputs[t.dataset.i];
+    if (!f) return;
+    if (t.dataset.r !== undefined) {
+      const ff = f.fields.find(x => x.id === t.dataset.f) || f.title;
+      s[f.id][t.dataset.r][t.dataset.f] = (ff.type === 'text' || ff.type === 'select') ? t.value : (t.value === '' ? '' : parseFloat(t.value));
+      if (t.tagName === 'SELECT') rerender(); else recompute();
+      return;
+    }
+    if (f.type === 'number' || f.type === 'text' || f.type === 'date') { s[f.id] = parse(f, t.value); f.rerender ? rerender() : recompute(); }
+  });
+  form.addEventListener('change', e => {
+    const t = e.target, f = def.inputs[t.dataset.i];
+    if (!f || t.dataset.r !== undefined) return;
+    if (f.type === 'select') { s[f.id] = t.value; f.onChange?.(s); rerender(); }
+    if (f.type === 'toggle') { s[f.id] = t.checked; rerender(); }
+  });
+  form.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const f = def.inputs[b.dataset.i]; if (!f) return;
+    if (b.dataset.v !== undefined) { const raw = b.dataset.v; s[f.id] = isNaN(raw) || raw === '' ? raw : Number(raw); f.onChange?.(s); rerender(); }
+    else if (b.dataset.k !== undefined) { s[f.id][b.dataset.k] = Math.max(0, (s[f.id][b.dataset.k] || 0) + Number(b.dataset.d)); rerender(); }
+    else if (b.dataset.add !== undefined) { s[f.id].push(JSON.parse(JSON.stringify(f.newRow))); rerender(); }
+    else if (b.dataset.del !== undefined) { s[f.id].splice(Number(b.dataset.del), 1); rerender(); }
+  });
+  root.querySelector('[data-reset]').addEventListener('click', () => { s = defaults(def); rerender(); });
+  resEl.addEventListener('click', e => {
+    if (e.target.closest('[data-refs]')) openSheet('ข้อมูลอ้างอิง', 'เลขตาราง/หน้าตามสารบัญ วสท. ฉบับที่ระบุ', refsHtml(def.refs || []));
+    if (e.target.closest('[data-save]')) {
+      const saved = store.get('mep.saved', []);
+      const project = store.get('mep.project', 'โปรเจคทั่วไป');
+      saved.unshift({ at: Date.now(), project, tool: def.id, name: def.name, sys: def.sys, label: last.label, value: String(last.value) + (last.unit ? ' ' + last.unit : ''), rows: last.rows || [], status: last.status?.[1] || '', inputs: s });
+      store.set('mep.saved', saved.slice(0, 500));
+      const b = e.target.closest('[data-save]'); b.textContent = 'บันทึกแล้ว ✓'; setTimeout(() => { b.textContent = 'บันทึก'; }, 1500);
+    }
+  });
+  rerender();
+}
