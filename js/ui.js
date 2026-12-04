@@ -100,29 +100,38 @@ function formHtml(def, s) {
 
 function resultHtml(def, res) {
   const st = res.status ? `<span class="status ${res.status[0]}">${esc(res.status[1])}</span>` : '';
-  return `<div class="result" id="result">
-    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+  const rows = res.rows || [], head = rows.slice(0, 4), more = rows.slice(4);
+  const cell = ([k, v]) => `<div>${esc(k)} <b>${esc(v)}</b></div>`;
+  return `<div class="result" id="result" aria-live="polite">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
       <div style="min-width:0"><div class="lab">${esc(res.label)} ${res.demo ? '<span class="tag demo">ค่าตัวอย่าง</span>' : ''}</div>
       <div class="big">${esc(res.value)} ${res.unit ? `<small>${esc(res.unit)}</small>` : ''}</div></div>${st}
     </div>
-    ${res.rows?.length ? `<div class="rows">${res.rows.map(([k, v]) => `<div>${esc(k)} <b>${esc(v)}</b></div>`).join('')}</div>` : ''}
-    ${res.warn?.length ? res.warn.map(w => `<div class="warnbox">${esc(w)}</div>`).join('') : ''}
-    <div class="acts">
-      <button type="button" class="btn" data-refs>${ICON.book}ดูอ้างอิง</button>
-      <button type="button" class="btn solid" data-save>บันทึก</button>
-      ${(def.acts || []).map(a => `<button type="button" class="btn" data-act="${esc(a.act)}">${esc(a.label)}</button>`).join('')}
-      ${(def.next || []).map(n => `<a class="btn" href="${esc(n.href || '#/t/' + n.to)}">→ ${esc(n.label)}</a>`).join('')}
-    </div></div>`;
+    ${head.length ? `<div class="rows">${head.map(cell).join('')}</div>` : ''}
+    ${more.length ? `<details><summary>ดูเพิ่ม ${more.length} รายการ ▾</summary><div class="rows">${more.map(cell).join('')}</div></details>` : ''}
+    ${res.warn?.length ? res.warn.map(w => `<div class="warnbox" style="padding:6px 10px;font-size:12.5px">${esc(w)}</div>`).join('') : ''}
+  </div>`;
+}
+
+function actsHtml(def) {
+  return `<div class="actbar">
+    <button type="button" class="btn solid" data-save>บันทึกผล</button>
+    ${(def.acts || []).map(a => `<button type="button" class="btn" data-act="${esc(a.act)}">${esc(a.label)}</button>`).join('')}
+    ${(def.next || []).map(n => `<a class="btn" href="${esc(n.href || '#/t/' + n.to)}">→ ${esc(n.label)}</a>`).join('')}
+    <button type="button" class="btn" data-reset style="border-color:#D1D5DB;color:var(--muted)">ค่าเริ่มต้น</button>
+  </div>`;
 }
 
 export function renderTool(def, root, sysColor) {
   const key = 'mep.tool.' + def.id;
   let s = Object.assign(defaults(def), store.get(key, {}));
+  const recent = store.get('mep.recent', []).filter(x => x !== def.id); recent.unshift(def.id); store.set('mep.recent', recent.slice(0, 8));
   root.className = 'app sys-' + sysColor;
   root.innerHTML = `<div class="top"><a class="iconbtn" href="#/tools/${esc(def.sys)}" aria-label="ย้อนกลับ">${ICON.back}</a>
     <div style="flex:1;min-width:0"><div class="kicker">${esc(def.sysName)}</div><h1>${esc(def.name)}</h1></div>
-    <button class="iconbtn" type="button" aria-label="ล้างค่าเริ่มต้น" data-reset title="ค่าเริ่มต้น"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M20 20v-6h-6M5 15a7 7 0 0 0 12 3M19 9A7 7 0 0 0 7 6"/></svg></button></div>
-    <div class="wrap"><div id="form"></div><div id="extra"></div>${def.note ? `<div class="note">${esc(def.note)}</div>` : ''}</div><div id="res"></div>`;
+    <button class="iconbtn ref-btn" type="button" data-refs>${ICON.book}อ้างอิง</button></div>
+    <div id="res"></div>
+    <div class="wrap"><div id="form"></div><div id="extra"></div>${def.note ? `<div class="note">${esc(def.note)}</div>` : ''}<div id="acts">${actsHtml(def)}</div></div>`;
   const form = root.querySelector('#form'), resEl = root.querySelector('#res'), extra = root.querySelector('#extra');
   let last = null;
   const recompute = () => {
@@ -134,6 +143,7 @@ export function renderTool(def, root, sysColor) {
   const rerender = () => { form.innerHTML = formHtml(def, s); recompute(); };
   const parse = (f, raw) => (f.type === 'number' ? (raw === '' ? '' : parseFloat(raw)) : raw);
 
+  form.addEventListener('focusin', e => { if (e.target.type === 'number') setTimeout(() => e.target.select?.(), 0); });
   form.addEventListener('input', e => {
     const t = e.target, f = def.inputs[t.dataset.i];
     if (!f) return;
@@ -143,7 +153,7 @@ export function renderTool(def, root, sysColor) {
       if (t.tagName === 'SELECT') rerender(); else recompute();
       return;
     }
-    if (f.type === 'number' || f.type === 'text' || f.type === 'date') { s[f.id] = parse(f, t.value); f.rerender ? rerender() : recompute(); }
+    if (f.type === 'number' || f.type === 'text' || f.type === 'date') { s[f.id] = parse(f, t.value); recompute(); }
   });
   form.addEventListener('change', e => {
     const t = e.target, f = def.inputs[t.dataset.i];
@@ -159,26 +169,19 @@ export function renderTool(def, root, sysColor) {
     else if (b.dataset.add !== undefined) { s[f.id].push(JSON.parse(JSON.stringify(f.newRow))); rerender(); }
     else if (b.dataset.del !== undefined) { s[f.id].splice(Number(b.dataset.del), 1); rerender(); }
   });
-  root.querySelector('[data-reset]').addEventListener('click', () => { s = defaults(def); rerender(); });
-  resEl.addEventListener('click', e => {
+  root.onclick = e => {
+    if (e.target.closest('#form')) return;
+    if (e.target.closest('[data-refs]')) openSheet('ข้อมูลอ้างอิง', 'เลขตาราง/หน้าตามสารบัญ วสท. ฉบับที่ระบุ', refsHtml(def.refs || []));
     const act = e.target.closest('[data-act]');
     if (act && def.actions?.[act.dataset.act]) def.actions[act.dataset.act](s, last);
-    if (e.target.closest('[data-refs]')) openSheet('ข้อมูลอ้างอิง', 'เลขตาราง/หน้าตามสารบัญ วสท. ฉบับที่ระบุ', refsHtml(def.refs || []));
+    if (e.target.closest('[data-reset]')) { if (confirm('ล้างค่าที่กรอกกลับเป็นค่าเริ่มต้น?')) { s = defaults(def); rerender(); } }
     if (e.target.closest('[data-save]')) {
       const saved = store.get('mep.saved', []);
       const project = store.get('mep.project', 'โปรเจคทั่วไป');
       saved.unshift({ at: Date.now(), project, tool: def.id, name: def.name, sys: def.sys, label: last.label, value: String(last.value) + (last.unit ? ' ' + last.unit : ''), rows: last.rows || [], status: last.status?.[1] || '', inputs: s });
       store.set('mep.saved', saved.slice(0, 500));
-      const b = e.target.closest('[data-save]'); b.textContent = 'บันทึกแล้ว ✓'; setTimeout(() => { b.textContent = 'บันทึก'; }, 1500);
-      if (def.afterSave) {
-        const o = def.afterSave(s, last);
-        const sh = openSheet(o.title, 'เลือกขั้นต่อไป', o.html);
-        sh.addEventListener('click', ev => {
-          const x = ev.target.closest('[data-act]'); if (x && def.actions?.[x.dataset.act]) def.actions[x.dataset.act](s, last);
-          if (ev.target.closest('a[href]')) sh.remove();
-        });
-      }
+      const b = e.target.closest('[data-save]'); b.textContent = 'บันทึกแล้ว ✓'; setTimeout(() => { b.textContent = 'บันทึกผล'; }, 1500);
     }
-  });
+  };
   rerender();
 }

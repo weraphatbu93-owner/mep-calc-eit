@@ -1,5 +1,6 @@
 import { renderTool, esc, store, ICON } from './ui.js';
 import { mdbView, printLoad } from './panels.js';
+import { loadView } from './loadview.js';
 import electrical from './tools/electrical.js';
 import plumbing from './tools/plumbing.js';
 import hvac from './tools/hvac.js';
@@ -20,25 +21,47 @@ const hrefOf = t => t.link || '#/t/' + t.id;
 const app = document.getElementById('app');
 const chev = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
 
+const ALL = SYSTEMS.flatMap(sys => sys.tools.map(t => ({ ...t, sysId: sys.id, sysName: sys.name })));
+const SEARCH_ICON = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>';
+const itemHtml = (t, i) => `<a class="item sys-${t.sysId}" href="${hrefOf(t)}"><div class="no">${i === undefined ? SYSTEMS.find(x => x.id === t.sysId).mark : i + 1}</div><div class="grow"><div class="t">${esc(t.name)}</div><div class="d">${esc(t.sub)}</div></div>${chev}</a>`;
+const findTools = q => { q = q.trim().toLowerCase(); return q ? ALL.filter(t => (t.name + ' ' + t.sub + ' ' + (t.short || '') + ' ' + t.sysName).toLowerCase().includes(q)) : []; };
+function bindSearch(box, out, normal) {
+  box.addEventListener('input', () => {
+    const hits = findTools(box.value);
+    normal.style.display = box.value.trim() ? 'none' : '';
+    out.innerHTML = box.value.trim() ? (hits.length ? `<div class="list">${hits.map(t => itemHtml(t)).join('')}</div>` : '<div class="card">ไม่พบเครื่องมือ ลองคำอื่น เช่น สาย, ท่อ, ปั๊ม, แอร์</div>') : '';
+  });
+}
+
 function home() {
   app.className = 'app';
-  const recent = store.get('mep.saved', []).slice(0, 3);
-  app.innerHTML = `<div class="hello"><div class="sub">โปรเจค: ${esc(store.get('mep.project', 'โปรเจคทั่วไป'))}</div><h1>วันนี้คำนวณอะไรดี?</h1></div>
-  <div class="wrap">${SYSTEMS.map(sys => `<section class="group sys-${sys.id}">
-    <div class="group-head"><div class="badge" aria-hidden="true">${sys.mark}</div><div><div class="name">${esc(sys.name)}</div><div class="count">${sys.tools.length} เครื่องมือ</div></div>
-    <a class="all" href="#/tools/${sys.id}">ดูทั้งหมด</a></div>
-    <div class="chips">${sys.tools.filter(t => t.fav).slice(0, 3).map(t => `<a class="chip" href="${hrefOf(t)}">${esc(t.short || t.name)}</a>`).join('')}</div>
-  </section>`).join('')}
-  ${recent.length ? `<div class="card"><h2>บันทึกล่าสุด</h2>${recent.map(x => `<div class="field"><span class="lab">${esc(x.name)}<span class="help">${esc(x.project)}</span></span><b>${esc(x.value)}</b></div>`).join('')}</div>` : ''}
-  <div class="note">ค่าในตารางที่ติดป้าย “ค่าตัวอย่าง” ยังไม่ได้ตรวจกับเล่ม วสท. — ใช้ตรวจเบื้องต้นเท่านั้น ผลออกแบบจริงต้องให้วิศวกรผู้มีใบอนุญาตตรวจสอบ</div></div>`;
+  const recent = store.get('mep.recent', []).filter(id => TOOLS[id]).slice(0, 4).map(id => ALL.find(t => t.id === id));
+  const QUICK = [['#/t/load', 'e', 'ตารางโหลด', '1φ/3φ · Excel · PDF'], ['#/mdb', 's', 'ไดอะแกรมตู้ MDB', 'สร้างอัตโนมัติ'], ['#/t/cable', 'e', 'ขนาดสายตาม CB', 'AT → mm²'], ['#/t/fu', 'p', 'คำนวณ FU', 'จำนวนสุขภัณฑ์']];
+  app.innerHTML = `<div class="hello"><a href="#/settings" class="sub" style="display:inline-flex;gap:4px">โปรเจค: <b>${esc(store.get('mep.project', 'โปรเจคทั่วไป'))}</b> ✎</a><h1>วันนี้คำนวณอะไรดี?</h1></div>
+  <div class="wrap">
+    <label class="search">${SEARCH_ICON}<input type="search" placeholder="ค้นหาเครื่องมือ เช่น สาย, ท่อ, ปั๊ม" aria-label="ค้นหาเครื่องมือ" id="q"></label>
+    <div id="hits"></div>
+    <div id="normal" style="display:flex;flex-direction:column;gap:12px">
+      <div class="sec-title">เริ่มงานด่วน</div>
+      <div class="tiles">${QUICK.map(([h, c, t, d]) => `<a class="tile sys-${c}" href="${h}">${esc(t)}<small>${esc(d)}</small></a>`).join('')}</div>
+      ${recent.length ? `<div class="sec-title">ใช้ล่าสุด</div><div class="list">${recent.map(t => itemHtml(t)).join('')}</div>` : ''}
+      <div class="sec-title">หมวดระบบ</div>
+      <div class="sysrow">${SYSTEMS.map(x => `<a class="sysbtn sys-${x.id}" href="#/tools/${x.id}"><div class="badge" aria-hidden="true">${x.mark}</div>${esc(x.short)}<span style="font-weight:400;color:var(--muted);font-size:11px">${x.tools.length} รายการ</span></a>`).join('')}</div>
+      <div class="note">ค่าที่ติดป้าย “ค่าตัวอย่าง” ยังไม่ได้ตรวจกับเล่ม วสท. — ใช้ตรวจเบื้องต้น ผลออกแบบจริงต้องให้วิศวกรผู้มีใบอนุญาตตรวจสอบ</div>
+    </div>
+  </div>`;
+  bindSearch(app.querySelector('#q'), app.querySelector('#hits'), app.querySelector('#normal'));
 }
 
 function toolsList(sysId) {
   const sys = SYSTEMS.find(x => x.id === sysId) || SYSTEMS[0];
   app.className = 'app sys-' + sys.id;
   app.innerHTML = `<div class="top"><a class="iconbtn" href="#/" aria-label="ย้อนกลับ">${ICON.back}</a><h1>เครื่องมือทั้งหมด</h1></div>
-  <div class="wrap"><div class="seg" role="group" style="grid-template-columns:repeat(5,minmax(0,1fr))">${SYSTEMS.map(x => `<a href="#/tools/${x.id}" style="display:flex;align-items:center;justify-content:center;min-height:42px;border-radius:9px;font-size:13px;${x.id === sys.id ? 'background:#fff;font-weight:700' : 'color:var(--muted)'}" ${x.id === sys.id ? 'aria-current="page"' : ''}>${esc(x.short)}</a>`).join('')}</div>
-  <div class="list">${sys.tools.map((t, i) => `<a class="item" href="${hrefOf(t)}"><div class="no">${i + 1}</div><div class="grow"><div class="t">${esc(t.name)}</div><div class="d">${esc(t.sub)}</div></div>${chev}</a>`).join('')}</div></div>`;
+  <div class="wrap"><label class="search">${SEARCH_ICON}<input type="search" placeholder="ค้นหาทุกหมวด" aria-label="ค้นหาเครื่องมือ" id="q"></label><div id="hits"></div>
+  <div id="normal" style="display:flex;flex-direction:column;gap:12px">
+  <div class="seg" role="group" style="grid-template-columns:repeat(5,minmax(0,1fr))">${SYSTEMS.map(x => `<a href="#/tools/${x.id}" style="display:flex;align-items:center;justify-content:center;min-height:42px;border-radius:9px;font-size:13px;${x.id === sys.id ? 'background:#fff;font-weight:700' : 'color:var(--muted)'}" ${x.id === sys.id ? 'aria-current="page"' : ''}>${esc(x.short)}</a>`).join('')}</div>
+  <div class="list">${sys.tools.map((t, i) => itemHtml({ ...t, sysId: sys.id, sysName: sys.name }, i)).join('')}</div></div></div>`;
+  bindSearch(app.querySelector('#q'), app.querySelector('#hits'), app.querySelector('#normal'));
 }
 
 function projects() {
@@ -74,7 +97,7 @@ function settings() {
     <div class="warnbox" style="margin-top:8px">วงรอบการรับรอง วสท. 022001-22 จากสภาวิศวกรระบุถึง 12 ก.ย. 2569 — ตรวจสอบว่ามีฉบับปรับปรุงใหม่หรือไม่</div></div>
   <div class="card"><h2>สถานะข้อมูล</h2><div class="note" style="padding:0">มีเครื่องมือ ${total} รายการ · ค่าตารางส่วนใหญ่เป็นค่าตัวอย่าง (ไฟล์ js/data.js) ต้องคีย์จากเล่ม วสท. ที่ถูกลิขสิทธิ์และให้วิศวกรตรวจทานก่อนใช้งานจริง</div></div>
   <div class="card"><button class="btn" type="button" id="clear" style="border-color:var(--bad);color:var(--bad)">ล้างข้อมูลทั้งหมดในเครื่องนี้</button></div>
-  <div class="note">MEP Calc วสท. · เวอร์ชัน 1.1.0 · ทำงานออฟไลน์ได้หลังเปิดครั้งแรก</div></div>`;
+  <div class="note">MEP Calc วสท. · เวอร์ชัน 1.2.0 · ทำงานออฟไลน์ได้หลังเปิดครั้งแรก</div></div>`;
   app.querySelector('#proj').addEventListener('input', e => store.set('mep.project', e.target.value || 'โปรเจคทั่วไป'));
   app.querySelector('#clear').addEventListener('click', () => {
     if (confirm('ลบผลที่บันทึกและค่าที่กรอกไว้ทั้งหมด?')) { Object.keys(localStorage).filter(k => k.startsWith('mep.')).forEach(k => localStorage.removeItem(k)); settings(); }
@@ -85,7 +108,9 @@ function route() {
   const h = location.hash.replace(/^#\/?/, '');
   const [a, b] = h.split('/');
   let tab = 'home';
-  if (a === 't' && TOOLS[b]) { renderTool(TOOLS[b], app, TOOLS[b].sys); tab = 'tools'; }
+  app.onclick = app.oninput = app.onchange = app.onfocusin = null;
+  if (a === 't' && b === 'load') { loadView(app, TOOLS.load.refs); tab = 'tools'; }
+  else if (a === 't' && TOOLS[b]) { renderTool(TOOLS[b], app, TOOLS[b].sys); tab = 'tools'; }
   else if (a === 'tools') { toolsList(b); tab = 'tools'; }
   else if (a === 'mdb') { mdbView(app); tab = 'tools'; }
   else if (a === 'print' && b === 'load') { printLoad(app); tab = 'tools'; }

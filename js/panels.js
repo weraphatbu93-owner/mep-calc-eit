@@ -82,7 +82,7 @@ export function mdbView(app, printMode = false) {
       <label class="field"><span class="lab">ขนาด CB ช่องสำรอง (AT)</span><input type="number" inputmode="numeric" data-n="spareAt" value="${opt.spareAt}"></label>
     </div>
     <div class="card" style="overflow-x:auto;padding:8px">${svg.replace(/width="\d+" height="\d+"/, 'width="100%" style="height:auto;display:block"')}<div class="note" style="padding:6px 4px 0">ใช้สองนิ้วซูมดูรายละเอียด · ดาวน์โหลด SVG/PDF เพื่อดูเต็มขนาด</div></div>
-    <div class="card"><h2>ตู้ย่อยในโปรเจค (${sums.length})</h2>${sums.map(p => `<div class="field"><span class="lab">${esc(p.name)}<span class="help">${p.system === 3 ? '3φ' : '1φ'} · ${fmt(p.demand / 1000, 2)} kVA · CB ${p.mainAt ?? '–'} AT</span></span><button class="del" type="button" aria-label="ลบตู้ ${esc(p.name)}" data-del="${esc(p.name)}">${ICON.x}</button></div>`).join('')}
+    <div class="card"><h2>ตู้ย่อยในโปรเจค (${sums.length})</h2>${sums.map(p => `<div class="field"><span class="lab"><a href="#/t/load" data-edit="${esc(p.name)}" style="font-weight:600;color:var(--ink-c)">${esc(p.name)} ✎</a><span class="help">${p.system === 3 ? '3φ' : '1φ'} · ${fmt(p.demand / 1000, 2)} kVA · CB ${p.mainAt ?? '–'} AT</span></span><button class="del" type="button" aria-label="ลบตู้ ${esc(p.name)}" data-del="${esc(p.name)}">${ICON.x}</button></div>`).join('')}
       <a class="add" href="#/t/load" style="display:flex;align-items:center;justify-content:center;margin-top:8px">+ เพิ่ม/แก้ตู้ที่หน้าตารางโหลด</a></div>
     <div class="warnbox">แบบร่างอัตโนมัติ ขนาดสาย/CB มาจากค่าตัวอย่าง ต้องให้วิศวกรผู้มีใบอนุญาตตรวจและลงนามก่อนใช้งาน</div>
   </div>
@@ -92,6 +92,7 @@ export function mdbView(app, printMode = false) {
   const save = () => { store.set('mep.mdb.opt', opt); mdbView(app); };
   app.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => { opt[b.dataset.k] = isNaN(b.dataset.v) ? b.dataset.v : Number(b.dataset.v); save(); }));
   app.querySelectorAll('input[data-n]').forEach(i => i.addEventListener('change', () => { opt[i.dataset.n] = Math.max(0, parseFloat(i.value) || 0); save(); }));
+  app.querySelectorAll('[data-edit]').forEach(a => a.addEventListener('click', () => { const c = store.get('mep.loadcur', {}); c[project()] = a.dataset.edit; store.set('mep.loadcur', c); }));
   app.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => { if (confirm('ลบตู้ ' + b.dataset.del + ' ออกจากโปรเจค?')) { deletePanel(b.dataset.del); mdbView(app); } }));
   app.querySelector('[data-x="xlsx"]').addEventListener('click', () => exportAllXlsx(d, sums));
   app.querySelector('[data-x="svg"]').addEventListener('click', () => download(new TextEncoder().encode(svg), `MDB ${safe(project())}.svg`, 'image/svg+xml'));

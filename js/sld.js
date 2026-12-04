@@ -8,16 +8,41 @@ const r1 = x => Math.round(x * 10) / 10;
 
 export function phaseOf(row, system) { return system === 1 ? 'L' : (row.ph === 'L' ? 'A' : row.ph); }
 
-// s = { panel, system: 1|3, df, rows: [{name, va, cb, ph}] }
+// CB อัตโนมัติจากโหลดของวงจร (×1.25, ขั้นต่ำ 16 A)
+export function autoCb(va, ph) {
+  const i = ph === 'ABC' ? va / (SQ3 * 400) : va / 230;
+  return Math.max(16, breakerFor(i, true).at || 16);
+}
+// จัดเฟสอัตโนมัติ: วงจร 3φ กระจายเท่ากัน, วงจร 1φ ใส่เฟสที่โหลดน้อยสุดโดยเรียงจากโหลดมากไปน้อย
+export function balancePhases(rows) {
+  const load = { A: 0, B: 0, C: 0 };
+  rows.forEach(r => { if (r.ph === 'ABC') { const v = (Number(r.va) || 0) / 3; load.A += v; load.B += v; load.C += v; } });
+  const order = rows.map((r, i) => i).filter(i => rows[i].ph !== 'ABC').sort((a, b) => (Number(rows[b].va) || 0) - (Number(rows[a].va) || 0));
+  const out = rows.map(r => ({ ...r }));
+  for (const i of order) {
+    const ph = ['A', 'B', 'C'].reduce((m, p) => (load[p] < load[m] ? p : m), 'A');
+    out[i].ph = ph; load[ph] += Number(out[i].va) || 0;
+  }
+  return out;
+}
+export function lightestPhase(rows) {
+  const load = { A: 0, B: 0, C: 0 };
+  rows.forEach(r => { const v = Number(r.va) || 0; if (r.ph === 'ABC') { load.A += v / 3; load.B += v / 3; load.C += v / 3; } else if (load[r.ph] !== undefined) load[r.ph] += v; });
+  return ['A', 'B', 'C'].reduce((m, p) => (load[p] < load[m] ? p : m), 'A');
+}
+
+// s = { panel, system: 1|3, df, rows: [{name, va, cb ('auto' หรือ A), ph}] }
 export function summarize(s) {
   const system = Number(s.system) === 3 ? 3 : 1;
   const df = (Number(s.df) || 100) / 100;
   const sum = { A: 0, B: 0, C: 0, L: 0 };
   const rows = s.rows.map((x, i) => {
-    const va = Number(x.va) || 0, cb = Number(x.cb) || 16, ph = phaseOf(x, system);
+    const va = Number(x.va) || 0, ph = phaseOf(x, system);
+    const isAuto = x.cb === 'auto' || x.cb === '' || x.cb == null;
+    const cb = isAuto ? autoCb(va, ph) : Number(x.cb);
     if (ph === 'ABC') { sum.A += va / 3; sum.B += va / 3; sum.C += va / 3; } else sum[ph] += va;
     const cab = cableFor(cb, 'iec01', 40, 1, ph === 'ABC' ? 3 : 1);
-    return { no: i + 1, name: x.name, va, cb, ph, poles: ph === 'ABC' ? '3P' : '1P', cable: cab.size, ground: groundFor(cb) };
+    return { no: i + 1, name: x.name, va, cb, cbAuto: isAuto, ph, poles: ph === 'ABC' ? '3P' : '1P', cable: cab.size, ground: groundFor(cb) };
   });
   const total = system === 3 ? sum.A + sum.B + sum.C : sum.L;
   const demand = total * df;
