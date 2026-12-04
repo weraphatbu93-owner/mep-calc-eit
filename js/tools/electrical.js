@@ -2,6 +2,8 @@ import { STD, r } from '../refs.js';
 import { CB_STD, WIRE_SIZES, AMPACITY, CONDUIT, WIRE_OD, WIRE_TYPES, R20, TX_STD, GEN_STD, METER } from '../data.js';
 import { current, breakerFor, cableFor, groundFor, fill, voltageDrop, lumens, capacitorKvar, pullBox, ceilPick, round } from '../calc.js';
 import { fmt, esc } from '../ui.js';
+import { summarize } from '../sld.js';
+import { exportLoadXlsx, savePanel } from '../panels.js';
 
 const E = STD.EE;
 const wireTypeOpts = Object.entries(WIRE_TYPES);
@@ -56,11 +58,15 @@ export default [
   refs: [r('วงจรย่อย', E, 'ข้อ 3.1', 'หน้า 3-1', '', true), r('การป้องกันกระแสเกิน', E, 'ข้อ 3.3', 'หน้า 3-6', '', true)],
 },
 {
-  id: 'conduit', fav: true, short: 'สายในท่อ / ราง', name: 'จำนวนสายในท่อ / ราง', sub: 'Fill ≤ 40% / Wireway ≤ 20%',
+  id: 'conduit', fav: true, short: 'สายในท่อ / ราง', name: 'จำนวนสายในท่อ / ราง', sub: 'เลือก % เกณฑ์ได้ · แสดง % บรรจุจริง',
   inputs: [
     { type: 'card', title: 'ท่อ / ราง' },
     { id: 'ct', type: 'select', label: 'ชนิด', default: 'emt', options: Object.entries(CONDUIT).map(([k, v]) => [k, v[0]]), onChange: s => { s.cs = 0; } },
     { id: 'cs', type: 'select', label: 'ขนาด', default: 1, options: s => CONDUIT[s.ct][1].map((x, i) => [i, x[0]]) },
+    { type: 'card', title: 'เกณฑ์การบรรจุ' },
+    { id: 'lm', type: 'seg', default: 'eit', options: [['eit', 'ตาม วสท. (อัตโนมัติ)'], ['custom', 'กำหนด % เอง']] },
+    { id: 'pct', type: 'pills', label: 'เลือก % สูงสุดที่ยอมให้บรรจุ', cols: 5, default: 40, options: [[20, '20%'], [31, '31%'], [40, '40%'], [53, '53%'], [60, '60%']], show: s => s.lm === 'custom' },
+    { id: 'pctx', type: 'number', label: 'หรือพิมพ์ % เอง', unit: '%', default: '', show: s => s.lm === 'custom', help: 'เว้นว่างเพื่อใช้ค่าที่เลือกด้านบน' },
     { type: 'card', title: 'สายไฟในท่อ' },
     { id: 'g', type: 'rows', default: [{ type: 'iec01', size: '2.5', n: 6 }, { type: 'iec01', size: '2.5', n: 1 }], newRow: { type: 'iec01', size: '2.5', n: 1 }, addLabel: 'เพิ่มสายอีกขนาด (เช่น สายดิน)',
       fields: [{ id: 'type', label: 'ชนิด', type: 'select', options: wireTypeOpts }, { id: 'size', label: 'ขนาด', type: 'select', options: WIRE_SIZES.map(x => [String(x), x + ' mm²']) }, { id: 'n', label: 'จำนวน', type: 'number' }] },
@@ -71,11 +77,20 @@ export default [
     const area = ww ? row[1] * row[2] : Math.PI * row[1] ** 2 / 4;
     const ods = [];
     s.g.forEach(g => { const od = WIRE_OD[g.type][WIRE_SIZES.indexOf(Number(g.size))]; for (let i = 0; i < (Number(g.n) || 0); i++) ods.push(od); });
-    const f = fill(area, ods), limit = ww ? 20 : f.limit;
+    const f = fill(area, ods);
+    const auto = ww ? 20 : f.limit;
+    const limit = s.lm === 'custom' ? (Number(s.pctx) > 0 ? Number(s.pctx) : Number(s.pct)) : auto;
     const ok = f.pct <= limit && (!ww || ods.length <= 30);
-    return { label: `${c[0]} ${row[0]} · สาย ${ods.length} เส้น`, value: fmt(f.pct, 1) + '%', demo: true,
-      rows: [['เกณฑ์', '≤ ' + limit + '%'], ['พื้นที่ภายใน', fmt(area, 0) + ' mm²'], ['พื้นที่สายรวม', fmt(f.wires, 0) + ' mm²']],
-      status: ok ? ['ok', 'ผ่าน'] : ['fail', 'เกิน'], warn: ww && ods.length > 30 ? ['Wireway: สายที่มีกระแสไหลไม่ควรเกิน 30 เส้น'] : [] };
+    const g0 = s.g[0], od0 = g0 ? WIRE_OD[g0.type][WIRE_SIZES.indexOf(Number(g0.size))] : 0;
+    const left = od0 ? Math.max(0, Math.floor((area * limit / 100 - f.wires) / (Math.PI * od0 * od0 / 4))) : 0;
+    return { label: `${c[0]} ${row[0]} · สาย ${ods.length} เส้น · บรรจุจริงคิดเป็น`, value: fmt(f.pct, 1) + '%', demo: true,
+      rows: [['เกณฑ์ที่ใช้', '≤ ' + fmt(limit, 1) + '%' + (s.lm === 'custom' ? ' (กำหนดเอง)' : ' (วสท.)')], ['ใช้ไป / เกณฑ์', fmt(limit ? f.pct / limit * 100 : 0, 0) + '%'],
+        ['พื้นที่ภายใน', fmt(area, 0) + ' mm²'], ['พื้นที่สายรวม', fmt(f.wires, 0) + ' mm²'], ['ใส่เพิ่มได้อีก', g0 ? `${left} เส้น (${g0.size} mm²)` : '–'], ['เกณฑ์ วสท.', '≤ ' + auto + '%']],
+      status: ok ? ['ok', 'ผ่าน'] : ['fail', 'เกิน'],
+      extra: `<div class="card"><div style="display:flex;justify-content:space-between;font-size:13px;color:var(--muted)"><span>บรรจุจริง ${fmt(f.pct, 1)}%</span><span>เกณฑ์ ${fmt(limit, 1)}%</span></div>
+        <div style="height:14px;border-radius:9px;background:#F1F5F9;overflow:hidden;margin-top:6px;position:relative"><div style="height:100%;width:${Math.min(100, f.pct)}%;background:${ok ? 'var(--ok)' : 'var(--bad)'}"></div><div style="position:absolute;top:0;bottom:0;left:${Math.min(100, limit)}%;width:2px;background:#111827"></div></div>
+        <div style="font-size:12px;color:var(--muted);margin-top:4px">แถบ = % ของพื้นที่หน้าตัดท่อ · เส้นดำ = เกณฑ์</div></div>`,
+      warn: [...(ww && ods.length > 30 ? ['Wireway: สายที่มีกระแสไหลไม่ควรเกิน 30 เส้น'] : []), ...(s.lm === 'custom' && limit > auto ? [`% ที่กำหนดเกินเกณฑ์ วสท. (${auto}%)`] : [])] };
   },
   refs: [r('การบรรจุสายในท่อ (Conduit fill)', E, 'ตารางที่ 5-3', 'หน้า 5-5', '1 เส้น 53% · 2 เส้น 31% · เกิน 2 เส้น 40%', true),
     r('รางเดินสาย (Wireways)', E, 'ข้อ 5.12', 'หน้า 5-18', '≤ 20% ของพื้นที่หน้าตัด · สายที่มีกระแส ≤ 30 เส้น', true),
@@ -83,30 +98,40 @@ export default [
     r('Ø นอกของสายรวมฉนวน', STD.TIS11, 'ตามชนิดสาย', '', 'ค่าตัวอย่าง', false)],
 },
 {
-  id: 'load', fav: true, short: 'ตาราง โหลด', name: 'ตารางโหลด (Load schedule)', sub: 'VA · สมดุลเฟส',
+  id: 'load', fav: true, short: 'ตาราง โหลด', name: 'ตารางโหลด (Load schedule)', sub: '1φ / 3φ · Excel · PDF · ต่อไดอะแกรม MDB',
   inputs: [
+    { id: 'system', type: 'seg', default: 3, options: [[1, '1 เฟส 230 V'], [3, '3 เฟส 400/230 V']] },
+    { type: 'card' },
     { id: 'panel', type: 'text', label: 'ชื่อตู้', default: 'LP-1' },
     { id: 'df', type: 'number', label: 'Demand factor รวม', unit: '%', default: 100, help: 'ตาม ตาราง 3-1 ถึง 3-3' },
     { type: 'card', title: 'วงจร' },
     { id: 'rows', type: 'rows', title: { id: 'name', label: 'ชื่อวงจร', type: 'text' }, newRow: { name: 'วงจรใหม่', va: 1000, cb: 16, ph: 'A' }, addLabel: 'เพิ่มวงจร',
       default: [{ name: 'แสงสว่าง ชั้น 1', va: 1200, cb: 16, ph: 'A' }, { name: 'เต้ารับ ห้องทำงาน', va: 1800, cb: 20, ph: 'B' }, { name: 'เต้ารับ ห้องประชุม', va: 1440, cb: 20, ph: 'C' }, { name: 'แอร์ 18,000 BTU', va: 2100, cb: 20, ph: 'A' }],
-      fields: [{ id: 'va', label: 'VA', type: 'number' }, { id: 'cb', label: 'CB (A)', type: 'select', options: CB_STD.slice(0, 12).map(x => [x, x]) }, { id: 'ph', label: 'เฟส', type: 'select', options: [['A', 'A'], ['B', 'B'], ['C', 'C'], ['ABC', '3φ']] }] },
+      fields: [{ id: 'va', label: 'VA', type: 'number' }, { id: 'cb', label: 'CB (A)', type: 'select', options: CB_STD.slice(0, 12).map(x => [x, x]) },
+        { id: 'ph', label: 'เฟส', type: 'select', options: (row, s) => (Number(s.system) === 1 ? [['L', 'L']] : [['A', 'A'], ['B', 'B'], ['C', 'C'], ['ABC', '3φ']]) }] },
   ],
   compute(s) {
-    const sum = { A: 0, B: 0, C: 0 };
-    s.rows.forEach(x => { const va = Number(x.va) || 0; if (x.ph === 'ABC') { sum.A += va / 3; sum.B += va / 3; sum.C += va / 3; } else sum[x.ph] += va; });
-    const tot = sum.A + sum.B + sum.C, df = (Number(s.df) || 100) / 100;
-    const mx = Math.max(sum.A, sum.B, sum.C), avg = tot / 3;
-    const iMax = mx * df / 230;
-    const bar = p => `<div style="display:grid;grid-template-columns:24px 1fr 120px;gap:8px;align-items:center;font-size:13px"><b>${p}</b><div style="height:10px;border-radius:9px;background:#F1F5F9;overflow:hidden"><div style="height:100%;background:var(--ink-c);width:${mx ? sum[p] / mx * 100 : 0}%"></div></div><span style="text-align:right">${fmt(sum[p], 0)} VA · ${fmt(sum[p] / 230, 1)} A</span></div>`;
-    return { label: `โหลดรวม ${s.panel} (หลังคิด DF)`, value: fmt(tot * df / 1000, 2), unit: 'kVA',
-      extra: `<div class="card" style="display:flex;flex-direction:column;gap:8px"><h2 style="margin:0">สมดุลเฟส</h2>${['A', 'B', 'C'].map(bar).join('')}</div>`,
-      rows: [['ไม่สมดุล', fmt(avg ? (mx - avg) / avg * 100 : 0, 0) + '%'], ['กระแสเฟสสูงสุด', fmt(iMax, 1) + ' A'], ['CB เมนแนะนำ', (breakerFor(iMax, true).at ?? '–') + ' AT'], ['จำนวนวงจร', s.rows.length]],
-      status: avg && (mx - avg) / avg > 0.2 ? ['warn', 'ไม่สมดุล > 20%'] : ['ok', 'สมดุลดี'] };
+    const p = summarize(s), three = p.system === 3;
+    const mx = Math.max(p.sum.A, p.sum.B, p.sum.C);
+    const bar = ph => `<div style="display:grid;grid-template-columns:24px 1fr 120px;gap:8px;align-items:center;font-size:13px"><b>${ph}</b><div style="height:10px;border-radius:9px;background:#F1F5F9;overflow:hidden"><div style="height:100%;background:var(--ink-c);width:${mx ? p.sum[ph] / mx * 100 : 0}%"></div></div><span style="text-align:right">${fmt(p.sum[ph], 0)} VA · ${fmt(p.sum[ph] / 230, 1)} A</span></div>`;
+    return { label: `โหลดรวม ${s.panel} (หลังคิด DF)`, value: fmt(p.demand / 1000, 2), unit: 'kVA', demo: true,
+      extra: three ? `<div class="card" style="display:flex;flex-direction:column;gap:8px"><h2 style="margin:0">สมดุลเฟส</h2>${['A', 'B', 'C'].map(bar).join('')}</div>` : '',
+      rows: [[three ? 'กระแสเฟสสูงสุด' : 'กระแสโหลด', fmt(p.iMax, 1) + ' A'], ['CB เมนตู้', (p.mainAt ?? '–') + ' AT'], ['สายป้อน', p.feeder ? p.feeder + ' mm²' : '–'], ...(three ? [['ไม่สมดุล', fmt(p.unbalance, 0) + '%']] : [['จำนวนวงจร', s.rows.length]])],
+      status: three && p.unbalance > 20 ? ['warn', 'ไม่สมดุล > 20%'] : ['ok', three ? 'สมดุลดี' : '1 เฟส'] };
   },
+  acts: [{ label: 'Excel', act: 'xlsx' }, { label: 'PDF', act: 'pdf' }],
+  actions: {
+    xlsx: s => exportLoadXlsx(s),
+    pdf: s => { location.hash = '#/print/load'; },
+  },
+  afterSave: s => { savePanel(s); return { title: 'บันทึกตู้ ' + s.panel + ' แล้ว', html: `<div class="note" style="padding:0">ตู้นี้ถูกเก็บในโปรเจคปัจจุบัน ใช้สร้างไดอะแกรมตู้ MDB ได้ทันที</div>
+    <a class="btn solid" href="#/mdb" style="justify-content:center">สร้างไดอะแกรมไฟฟ้า (ตู้ MDB อัตโนมัติ)</a>
+    <button class="btn" type="button" data-act="xlsx" style="justify-content:center">ดาวน์โหลด Excel ตารางโหลด</button>
+    <a class="btn" href="#/print/load" style="justify-content:center">พิมพ์ / บันทึก PDF</a>` }; },
+  next: [{ label: 'ไดอะแกรม MDB', href: '#/mdb' }],
   refs: [r('ดีมานด์แฟกเตอร์โหลดแสงสว่าง', E, 'ตารางที่ 3-1', 'หน้า 3-4', '', true), r('ดีมานด์แฟกเตอร์เต้ารับ (ไม่ใช่ที่อยู่อาศัย)', E, 'ตารางที่ 3-2', 'หน้า 3-5', '', true),
     r('ดีมานด์แฟกเตอร์เครื่องใช้ไฟฟ้าทั่วไป', E, 'ตารางที่ 3-3', 'หน้า 3-5', '', true), r('ดีมานด์แฟกเตอร์เครื่องปรับอากาศ', E, 'ภาคผนวก ฌ', 'หน้า ฌ-1', '', true),
-    r('ค่าโคอินซิเดนต์แฟกเตอร์ อาคารชุด', E, 'ตารางที่ 9-5, 9-6', 'หน้า 9-9', '', true)],
+    r('ค่าโคอินซิเดนต์แฟกเตอร์ อาคารชุด', E, 'ตารางที่ 9-5, 9-6', 'หน้า 9-9', '', true), r('สายป้อน', E, 'ข้อ 3.2', 'หน้า 3-3', '', true)],
 },
 {
   id: 'light', name: 'ค่าแสงสว่าง (Lumen method)', sub: 'lux → จำนวนโคม',

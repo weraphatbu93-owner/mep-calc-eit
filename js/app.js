@@ -1,4 +1,5 @@
 import { renderTool, esc, store, ICON } from './ui.js';
+import { mdbView, printLoad } from './panels.js';
 import electrical from './tools/electrical.js';
 import plumbing from './tools/plumbing.js';
 import hvac from './tools/hvac.js';
@@ -13,7 +14,8 @@ export const SYSTEMS = [
   { id: 's', name: 'หน้างาน / ตรวจรับ', short: 'หน้างาน', mark: 'S', tools: site },
 ];
 const TOOLS = {};
-for (const sys of SYSTEMS) for (const t of sys.tools) { t.sys = sys.id; t.sysName = sys.name; TOOLS[t.id] = t; }
+for (const sys of SYSTEMS) for (const t of sys.tools) { if (t.link) continue; t.sys = sys.id; t.sysName = sys.name; TOOLS[t.id] = t; }
+const hrefOf = t => t.link || '#/t/' + t.id;
 
 const app = document.getElementById('app');
 const chev = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
@@ -25,7 +27,7 @@ function home() {
   <div class="wrap">${SYSTEMS.map(sys => `<section class="group sys-${sys.id}">
     <div class="group-head"><div class="badge" aria-hidden="true">${sys.mark}</div><div><div class="name">${esc(sys.name)}</div><div class="count">${sys.tools.length} เครื่องมือ</div></div>
     <a class="all" href="#/tools/${sys.id}">ดูทั้งหมด</a></div>
-    <div class="chips">${sys.tools.filter(t => t.fav).slice(0, 3).map(t => `<a class="chip" href="#/t/${t.id}">${esc(t.short || t.name)}</a>`).join('')}</div>
+    <div class="chips">${sys.tools.filter(t => t.fav).slice(0, 3).map(t => `<a class="chip" href="${hrefOf(t)}">${esc(t.short || t.name)}</a>`).join('')}</div>
   </section>`).join('')}
   ${recent.length ? `<div class="card"><h2>บันทึกล่าสุด</h2>${recent.map(x => `<div class="field"><span class="lab">${esc(x.name)}<span class="help">${esc(x.project)}</span></span><b>${esc(x.value)}</b></div>`).join('')}</div>` : ''}
   <div class="note">ค่าในตารางที่ติดป้าย “ค่าตัวอย่าง” ยังไม่ได้ตรวจกับเล่ม วสท. — ใช้ตรวจเบื้องต้นเท่านั้น ผลออกแบบจริงต้องให้วิศวกรผู้มีใบอนุญาตตรวจสอบ</div></div>`;
@@ -36,7 +38,7 @@ function toolsList(sysId) {
   app.className = 'app sys-' + sys.id;
   app.innerHTML = `<div class="top"><a class="iconbtn" href="#/" aria-label="ย้อนกลับ">${ICON.back}</a><h1>เครื่องมือทั้งหมด</h1></div>
   <div class="wrap"><div class="seg" role="group" style="grid-template-columns:repeat(5,minmax(0,1fr))">${SYSTEMS.map(x => `<a href="#/tools/${x.id}" style="display:flex;align-items:center;justify-content:center;min-height:42px;border-radius:9px;font-size:13px;${x.id === sys.id ? 'background:#fff;font-weight:700' : 'color:var(--muted)'}" ${x.id === sys.id ? 'aria-current="page"' : ''}>${esc(x.short)}</a>`).join('')}</div>
-  <div class="list">${sys.tools.map((t, i) => `<a class="item" href="#/t/${t.id}"><div class="no">${i + 1}</div><div class="grow"><div class="t">${esc(t.name)}</div><div class="d">${esc(t.sub)}</div></div>${chev}</a>`).join('')}</div></div>`;
+  <div class="list">${sys.tools.map((t, i) => `<a class="item" href="${hrefOf(t)}"><div class="no">${i + 1}</div><div class="grow"><div class="t">${esc(t.name)}</div><div class="d">${esc(t.sub)}</div></div>${chev}</a>`).join('')}</div></div>`;
 }
 
 function projects() {
@@ -72,7 +74,7 @@ function settings() {
     <div class="warnbox" style="margin-top:8px">วงรอบการรับรอง วสท. 022001-22 จากสภาวิศวกรระบุถึง 12 ก.ย. 2569 — ตรวจสอบว่ามีฉบับปรับปรุงใหม่หรือไม่</div></div>
   <div class="card"><h2>สถานะข้อมูล</h2><div class="note" style="padding:0">มีเครื่องมือ ${total} รายการ · ค่าตารางส่วนใหญ่เป็นค่าตัวอย่าง (ไฟล์ js/data.js) ต้องคีย์จากเล่ม วสท. ที่ถูกลิขสิทธิ์และให้วิศวกรตรวจทานก่อนใช้งานจริง</div></div>
   <div class="card"><button class="btn" type="button" id="clear" style="border-color:var(--bad);color:var(--bad)">ล้างข้อมูลทั้งหมดในเครื่องนี้</button></div>
-  <div class="note">MEP Calc วสท. · เวอร์ชัน 1.0.0 · ทำงานออฟไลน์ได้หลังเปิดครั้งแรก</div></div>`;
+  <div class="note">MEP Calc วสท. · เวอร์ชัน 1.1.0 · ทำงานออฟไลน์ได้หลังเปิดครั้งแรก</div></div>`;
   app.querySelector('#proj').addEventListener('input', e => store.set('mep.project', e.target.value || 'โปรเจคทั่วไป'));
   app.querySelector('#clear').addEventListener('click', () => {
     if (confirm('ลบผลที่บันทึกและค่าที่กรอกไว้ทั้งหมด?')) { Object.keys(localStorage).filter(k => k.startsWith('mep.')).forEach(k => localStorage.removeItem(k)); settings(); }
@@ -85,6 +87,9 @@ function route() {
   let tab = 'home';
   if (a === 't' && TOOLS[b]) { renderTool(TOOLS[b], app, TOOLS[b].sys); tab = 'tools'; }
   else if (a === 'tools') { toolsList(b); tab = 'tools'; }
+  else if (a === 'mdb') { mdbView(app); tab = 'tools'; }
+  else if (a === 'print' && b === 'load') { printLoad(app); tab = 'tools'; }
+  else if (a === 'print' && b === 'mdb') { mdbView(app, true); tab = 'tools'; }
   else if (a === 'projects') { projects(); tab = 'projects'; }
   else if (a === 'settings') { settings(); tab = 'settings'; }
   else home();

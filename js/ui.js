@@ -36,6 +36,7 @@ export function openSheet(title, sub, bodyHtml) {
   back.addEventListener('click', e => { if (e.target === back || e.target.closest('[data-close]')) close(); });
   document.body.appendChild(back);
   back.querySelector('[data-close]').focus();
+  return back;
 }
 
 export function refsHtml(refs) {
@@ -75,7 +76,7 @@ function fieldHtml(f, s, i) {
       return `${f.label ? `<div class="stack">${esc(f.label)}</div>` : ''}${v.map((row, ri) => `<div class="row-card">
         ${f.title ? `<div class="rowtop"><input type="text" aria-label="${esc(f.title.label)}" value="${esc(row[f.title.id])}" data-i="${i}" data-r="${ri}" data-f="${esc(f.title.id)}"><button type="button" class="del" aria-label="ลบรายการ" data-i="${i}" data-del="${ri}">${ICON.x}</button></div>` : ''}
         <div class="mini" style="grid-template-columns:repeat(${f.cols || f.fields.length},minmax(0,1fr))">${f.fields.map(ff => `<label>${esc(ff.label)}${ff.type === 'select'
-          ? `<select data-i="${i}" data-r="${ri}" data-f="${esc(ff.id)}">${(typeof ff.options === 'function' ? ff.options(row) : ff.options).map(([k, l]) => `<option value="${esc(k)}" ${String(k) === String(row[ff.id]) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`
+          ? `<select data-i="${i}" data-r="${ri}" data-f="${esc(ff.id)}">${(typeof ff.options === 'function' ? ff.options(row, s) : ff.options).map(([k, l]) => `<option value="${esc(k)}" ${String(k) === String(row[ff.id]) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`
           : `<input type="${ff.type === 'text' ? 'text' : 'number'}" ${ff.type === 'text' ? '' : 'inputmode="decimal" step="any"'} value="${esc(row[ff.id])}" data-i="${i}" data-r="${ri}" data-f="${esc(ff.id)}">`}</label>`).join('')}</div>
         ${!f.title ? `<div style="text-align:right"><button type="button" class="del" aria-label="ลบรายการ" data-i="${i}" data-del="${ri}">${ICON.x}</button></div>` : ''}
       </div>`).join('')}<button type="button" class="add" data-i="${i}" data-add>+ ${esc(f.addLabel || 'เพิ่มรายการ')}</button>`;
@@ -109,7 +110,8 @@ function resultHtml(def, res) {
     <div class="acts">
       <button type="button" class="btn" data-refs>${ICON.book}ดูอ้างอิง</button>
       <button type="button" class="btn solid" data-save>บันทึก</button>
-      ${(def.next || []).map(n => `<a class="btn" href="#/t/${esc(n.to)}">→ ${esc(n.label)}</a>`).join('')}
+      ${(def.acts || []).map(a => `<button type="button" class="btn" data-act="${esc(a.act)}">${esc(a.label)}</button>`).join('')}
+      ${(def.next || []).map(n => `<a class="btn" href="${esc(n.href || '#/t/' + n.to)}">→ ${esc(n.label)}</a>`).join('')}
     </div></div>`;
 }
 
@@ -159,6 +161,8 @@ export function renderTool(def, root, sysColor) {
   });
   root.querySelector('[data-reset]').addEventListener('click', () => { s = defaults(def); rerender(); });
   resEl.addEventListener('click', e => {
+    const act = e.target.closest('[data-act]');
+    if (act && def.actions?.[act.dataset.act]) def.actions[act.dataset.act](s, last);
     if (e.target.closest('[data-refs]')) openSheet('ข้อมูลอ้างอิง', 'เลขตาราง/หน้าตามสารบัญ วสท. ฉบับที่ระบุ', refsHtml(def.refs || []));
     if (e.target.closest('[data-save]')) {
       const saved = store.get('mep.saved', []);
@@ -166,6 +170,14 @@ export function renderTool(def, root, sysColor) {
       saved.unshift({ at: Date.now(), project, tool: def.id, name: def.name, sys: def.sys, label: last.label, value: String(last.value) + (last.unit ? ' ' + last.unit : ''), rows: last.rows || [], status: last.status?.[1] || '', inputs: s });
       store.set('mep.saved', saved.slice(0, 500));
       const b = e.target.closest('[data-save]'); b.textContent = 'บันทึกแล้ว ✓'; setTimeout(() => { b.textContent = 'บันทึก'; }, 1500);
+      if (def.afterSave) {
+        const o = def.afterSave(s, last);
+        const sh = openSheet(o.title, 'เลือกขั้นต่อไป', o.html);
+        sh.addEventListener('click', ev => {
+          const x = ev.target.closest('[data-act]'); if (x && def.actions?.[x.dataset.act]) def.actions[x.dataset.act](s, last);
+          if (ev.target.closest('a[href]')) sh.remove();
+        });
+      }
     }
   });
   rerender();

@@ -10,8 +10,10 @@ const TESTS = {
 };
 
 export default [
+{ link: '#/mdb', fav: true, id: 'mdb-link', short: 'ไดอะแกรม ตู้ MDB', name: 'ไดอะแกรมไฟฟ้า ตู้ MDB (อัตโนมัติ)', sub: 'จากตารางโหลดที่บันทึก → Single line diagram · PDF · Excel' },
+{ link: '#/t/load', fav: true, id: 'load-link', short: 'ตาราง โหลด', name: 'ตารางโหลด (Load schedule)', sub: '1φ / 3φ · Excel · PDF' },
 {
-  id: 'temp', fav: true, short: 'ไฟฟ้า ชั่วคราว', name: 'ไฟฟ้าชั่วคราวในไซต์', sub: 'รายการเครื่องมือ → kVA, CB, สาย',
+  id: 'temp', fav: false, short: 'ไฟฟ้า ชั่วคราว', name: 'ไฟฟ้าชั่วคราวในไซต์', sub: 'รายการเครื่องมือ → kVA, CB, สาย',
   inputs: [
     { id: 'rows', type: 'rows', title: { id: 'name', label: 'อุปกรณ์', type: 'text' }, newRow: { name: 'อุปกรณ์ใหม่', kw: 1, qty: 1, df: 100 }, addLabel: 'เพิ่มอุปกรณ์',
       default: [{ name: 'ทาวเวอร์เครน', kw: 45, qty: 1, df: 100 }, { name: 'เครื่องเชื่อม', kw: 10, qty: 3, df: 60 }, { name: 'ไฟส่องสว่างไซต์', kw: 0.4, qty: 20, df: 100 }, { name: 'ปั๊มน้ำ', kw: 2.2, qty: 2, df: 80 }],
@@ -50,7 +52,7 @@ export default [
   refs: [r('ความต้านทานดิน', STD.EE, 'ข้อ 4.27', 'หน้า 4-14 ถึง 4-15', '', true), r('การทดสอบความต้านทานฉนวน', STD.INTL, 'IEC 60364-6', '', 'ใช้แทนชั่วคราว', false)],
 },
 {
-  id: 'boq', fav: true, short: 'ถอดปริมาณ BOQ', name: 'ถอดปริมาณ (BOQ)', sub: 'รายการ × จำนวน + เผื่อเสีย',
+  id: 'boq', fav: false, short: 'ถอดปริมาณ BOQ', name: 'ถอดปริมาณ (BOQ)', sub: 'รายการ × จำนวน + เผื่อเสีย',
   inputs: [
     { id: 'rows', type: 'rows', title: { id: 'item', label: 'รายการ', type: 'text' }, newRow: { item: 'รายการใหม่', unit: 'ม.', qty: 0, waste: 5, price: 0 }, addLabel: 'เพิ่มรายการ',
       default: [{ item: 'สาย IEC 01 2.5 mm²', unit: 'ม.', qty: 300, waste: 10, price: 12 }, { item: 'ท่อ EMT 1/2"', unit: 'เส้น', qty: 40, waste: 5, price: 95 }, { item: 'กล่องพักสาย 4×4', unit: 'ชิ้น', qty: 30, waste: 0, price: 25 }],
